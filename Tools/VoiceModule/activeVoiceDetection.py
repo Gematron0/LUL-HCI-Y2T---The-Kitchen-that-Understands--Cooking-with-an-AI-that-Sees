@@ -74,7 +74,7 @@ def start():
         _recording = True
 
     logging.info("Active voice recording started.")
-    textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Start.mp3")
+    textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Start.mp3", "audio/mp3")
 
 
 # ============================================================
@@ -158,6 +158,8 @@ def feed_audio(chunk):
                 f"Duration={duration:.2f}s"
             )
 
+            textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Exit.mp3", "audio/mp3")
+
     # Process outside the audio lock.
     if saved_frames is not None:
 
@@ -210,7 +212,6 @@ def save_audio(frames):
         f"Recording saved: {filename}"
     )
 
-    textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Exit.mp3")
     return filename
 
 

@@ -23,36 +23,40 @@ import UI.StartupLoadingUI as StartupLoadingUI
 
 
 def main():
-    logging.debug(f"Program started! [PID: {os.getpid()}]")
-    AppUi = st.container()
 
-    placeholder, masterProgressBar, subProgressBar = StartupLoadingUI.start(AppUi)
-    StartTime = time.time()
+    if "app_initialized" not in st.session_state:
+        logging.debug(f"Program started! [PID: {os.getpid()}]")
+        AppUi = st.container()
+
+        placeholder, masterProgressBar, subProgressBar = StartupLoadingUI.start(AppUi)
+        StartTime = time.time()
 
 
-    # check the files to see if they exist and if not, create them
-    masterProgressBar.progress(0, text="checking files")
-    filesInitialise.CheckIfRootFileExists(subProgressBar)
+        # check the files to see if they exist and if not, create them
+        masterProgressBar.progress(0, text="checking files")
+        filesInitialise.CheckIfRootFileExists(subProgressBar)
 
-    # download all dependence
-    masterProgressBar.progress(34, text="testing neral networks")
-    downlodeSubPrograms.downlodeSubPrograms(subProgressBar)
+        # download all dependence
+        masterProgressBar.progress(34, text="testing neral networks")
+        downlodeSubPrograms.downlodeSubPrograms(subProgressBar)
+            
+
+        # lode up all the recipes so that it can get displayed inside of the streamlit app into a class
+        masterProgressBar.progress(67, text="updating recipes")
+        AllRecipes, RecipeKeys = convertRecipesIntoClass.ConvertRecipesIntoClass(subProgressBar)
+
+        subProgressBar.progress(100)
+        masterProgressBar.progress(100, text="compleat!!")
+
+        # make it so that if it lodes to fast, it skips the 1 second wait to display that it completed
+        logging.info(f"Startup time is : {time.time() - StartTime}")
+        if time.time() - StartTime >= 1:
+            logging.debug(f"waiting one extra second")
+            time.sleep(1)
         
+        StartupLoadingUI.stop(placeholder)
 
-    # lode up all the recipes so that it can get displayed inside of the streamlit app into a class
-    masterProgressBar.progress(67, text="updating recipes")
-    AllRecipes, RecipeKeys = convertRecipesIntoClass.ConvertRecipesIntoClass(subProgressBar)
-
-    subProgressBar.progress(100)
-    masterProgressBar.progress(100, text="compleat!!")
-
-    # make it so that if it lodes to fast, it skips the 1 second wait to display that it completed
-    logging.info(f"Startup time is : {time.time() - StartTime}")
-    if time.time() - StartTime >= 1:
-        logging.debug(f"waiting one extra second")
-        time.sleep(1)
-    
-    StartupLoadingUI.stop(placeholder)
+        st.session_state["app_initialized"] = True
 
     # how to get elements form the class
     # logging.warning(f"{AllRecipes[RecipeKeys["test3"]].GetTotalSteps()}")
@@ -63,16 +67,15 @@ def main():
     welcome to the cookbook app
     """
 
-    time.sleep(5)
+    time.sleep(2)
 
     logging.info("Test 1")
     passiveVoiceDetection.start()
+    _audio_player_fragment()
 
-    while True:
-        time.sleep(10)
-        process = psutil.Process(os.getpid())
-        mem_mb = process.memory_info().rss / (1024 * 1024)
-        logging.info(f"memory amount: {mem_mb}")
+@st.fragment(run_every=0.2)
+def _audio_player_fragment():
+    textToSpeech.render_queued_audio()
 
 
 
@@ -80,7 +83,7 @@ if __name__ == "__main__":
 
     # Configure logging
     logging.basicConfig(
-        level=logging.DEBUG,
+        level=logging.INFO,
         format="[%(levelname)s] [%(asctime)s] [%(filename)s | %(funcName)s()] %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )

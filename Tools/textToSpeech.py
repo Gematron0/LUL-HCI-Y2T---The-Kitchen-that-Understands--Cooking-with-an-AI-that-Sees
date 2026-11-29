@@ -5,6 +5,8 @@ import wave
 import base64
 import streamlit as st
 import logging
+import queue
+import streamlit as st
 
 Voice = None
 
@@ -44,14 +46,21 @@ def TextToSpeech(Text: str, AudioPath: str = "speech.wav") -> str:
         Voice.synthesize_wav(Text, WavFile, set_wav_format=False)
     return AudioPath
 
+# Thread-safe queue shared across VoiceListenerThread, WebRTC, and MainThread
+_audio_queue = queue.Queue()
 
 def PlayAudio(file_path: str = "speech.wav", mime_type: str = "audio/wav") -> None:
-    logging.info(f"attempting to play audio: {file_path}")
-    with open(file_path, "rb") as f:
-        b64 = base64.b64encode(f.read()).decode()
-        html = f"""
-        <audio autoplay style="display:none;">
-            <source src="data:{mime_type};base64,{b64}" type="{mime_type}">
-        </audio>
-        """
-    st.markdown(html, unsafe_allow_html=True)
+    """Safe to call from ANY background thread (VoiceListenerThread, WebRTC, etc.)."""
+    logging.info(f"Queueing audio to play: {file_path}")
+    _audio_queue.put((file_path, mime_type))
+
+def render_queued_audio() -> None:
+    """Must be called from the main Streamlit UI thread (e.g., via @st.fragment)."""
+    while not _audio_queue.empty():
+        try:
+            file_path, mime_type = _audio_queue.get_nowait()
+            logging.info(f"Playing audio on main UI thread: {file_path}")
+            st.audio(file_path, format=mime_type, autoplay=True)
+        except queue.Empty:
+            break
+
