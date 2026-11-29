@@ -63,6 +63,11 @@ def main():
     welcome to the cookbook app
     """
 
+    time.sleep(5)
+
+    logging.info("Test 1")
+    passiveVoiceDetection.start()
+
     while True:
         time.sleep(10)
         process = psutil.Process(os.getpid())

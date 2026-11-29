@@ -8,9 +8,10 @@ import os
 import uuid
 
 import numpy as np
-
 import Tools.speechToText as speechToText
 import Tools.VoiceModule.quickSearch as quickSearch
+
+import Tools.textToSpeech as textToSpeech
 
 
 # ============================================================
@@ -73,6 +74,7 @@ def start():
         _recording = True
 
     logging.info("Active voice recording started.")
+    textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Start.mp3")
 
 
 # ============================================================
@@ -208,6 +210,7 @@ def save_audio(frames):
         f"Recording saved: {filename}"
     )
 
+    textToSpeech.PlayAudio("Tools/VoiceModule/Detect_Exit.mp3")
     return filename
 
 
