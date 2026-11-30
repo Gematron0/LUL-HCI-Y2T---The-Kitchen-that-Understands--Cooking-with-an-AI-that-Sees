@@ -4,7 +4,6 @@ import os
 import time
 import streamlit as st
 import sys
-import psutil
 
 # file imports
 import filesInitialise
@@ -19,16 +18,15 @@ import Tools.VoiceModule.activeVoiceDetection as activeVoiceDetection
 import Tools.textToSpeech as textToSpeech
 import Tools.VoiceModule.quickSearch as quickSearch
 
-import UI.StartupLoadingUI as StartupLoadingUI
+import UI.StartupLoadingUI2 as UI_page
 
 
-def main():
+def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
     AppUi = st.container()
 
-    placeholder, masterProgressBar, subProgressBar = StartupLoadingUI.start(AppUi)
+    placeholder, masterProgressBar, subProgressBar = UI_page.start_loading(AppUi)
     StartTime = time.time()
-
 
     # check the files to see if they exist and if not, create them
     masterProgressBar.progress(0, text="checking files")
@@ -37,11 +35,14 @@ def main():
     # download all dependence
     masterProgressBar.progress(34, text="testing neral networks")
     downlodeSubPrograms.downlodeSubPrograms(subProgressBar)
-        
 
     # lode up all the recipes so that it can get displayed inside of the streamlit app into a class
     masterProgressBar.progress(67, text="updating recipes")
     AllRecipes, RecipeKeys = convertRecipesIntoClass.ConvertRecipesIntoClass(subProgressBar)
+
+    # hands the recipes to the UI (StartuploadingUI2 reads them from session_state)
+    st.session_state.AllRecipes = AllRecipes
+    st.session_state.RecipeKeys = RecipeKeys
 
     subProgressBar.progress(100)
     masterProgressBar.progress(100, text="compleat!!")
@@ -51,17 +52,18 @@ def main():
     if time.time() - StartTime >= 1:
         logging.debug(f"waiting one extra second")
         time.sleep(1)
-    
-    StartupLoadingUI.stop(placeholder)
 
-    # how to get elements form the class
-    # logging.warning(f"{AllRecipes[RecipeKeys["test3"]].GetTotalSteps()}")
-    # logging.warning(f"{AllRecipes[RecipeKeys["test3"]].Get_step(1).getStepTitle()}")
+    UI_page.stop_loading(placeholder)
+    st.session_state.started = True
 
-    # code function that you need below hear
-    logging.info("startup compleat")
 
-    
+def main():
+    # Streamlit reruns this file on every click so only start up the first time.
+    if "started" not in st.session_state:
+        startup()
+
+    # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :) 
+    UI_page.main()
 
 
 if __name__ == "__main__":
