@@ -59,6 +59,7 @@ def main():
     # logging.warning(f"{AllRecipes[RecipeKeys["test3"]].Get_step(1).getStepTitle()}")
 
     # code function that you need below hear
+    logging.info("startup compleat")
 
     
 
