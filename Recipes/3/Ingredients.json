@@ -1,0 +1,32 @@
+[
+    {
+        "ingredient": "pasta",
+        "amount": "200",
+        "type": "g"
+    },
+    {
+        "ingredient": "salt",
+        "amount": "5",
+        "type": "g"
+    },
+    {
+        "ingredient": "olive oil",
+        "amount": "2",
+        "type": "tbs"
+    },
+    {
+        "ingredient": "garlic",
+        "amount": "2",
+        "type": "cloves"
+    },
+    {
+        "ingredient": "tomato sauce",
+        "amount": "400",
+        "type": "g"
+    },
+    {
+        "ingredient": "cheese",
+        "amount": "30",
+        "type": "g"
+    }
+]
