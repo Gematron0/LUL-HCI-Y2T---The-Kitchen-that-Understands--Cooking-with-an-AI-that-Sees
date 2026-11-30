@@ -18,14 +18,16 @@ import Tools.VoiceModule.activeVoiceDetection as activeVoiceDetection
 import Tools.textToSpeech as textToSpeech
 import Tools.VoiceModule.quickSearch as quickSearch
 
+import UI.StartupLoadingUI as LodeingUI_page
 import UI.StartupLoadingUI2 as UI_page
+
 
 
 def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
     AppUi = st.container()
 
-    placeholder, masterProgressBar, subProgressBar = UI_page.start_loading(AppUi)
+    placeholder, masterProgressBar, subProgressBar = LodeingUI_page.start(AppUi)
     StartTime = time.time()
 
     # check the files to see if they exist and if not, create them
@@ -53,7 +55,7 @@ def startup():
         logging.debug(f"waiting one extra second")
         time.sleep(1)
 
-    UI_page.stop_loading(placeholder)
+    LodeingUI_page.stop(placeholder)
     st.session_state.started = True
 
 
