@@ -1,4 +1,15 @@
 import streamlit as st
+import os
+import re
+import tempfile
+import Tools.searchRecipes as searchRecipes
+import Tools.getAllItems as getAllItems
+import Tools.timers as timers
+import Tools.textToSpeech as textToSpeech
+import Tools.ingredientScanner as ingredientScanner
+import Tools.warningSystem as warningSystem
+
+
 def add_css():
 
     st.markdown("""
@@ -107,6 +118,86 @@ def get_step_text(step):
         return step.getStepInstructions()
     return None
 
+def clean_text(text):
+    # "[soy sauce, 33%]" -> "soy sauce"
+    return re.sub(r"\[([^,\]]+),[^\]]*\]", r"\1", str(text))
+
+
+def save_photo(photo):
+    path = os.path.join(tempfile.gettempdir(), photo.name)
+    with open(path, "wb") as f:
+        f.write(photo.getbuffer())
+    return path
+
+
+def scan_ingredients(AllRecipes):
+    with st.expander("📷 Scan my ingredients"):
+        photo = st.file_uploader("Take or upload a photo of your ingredients", type=["jpg", "jpeg", "png"], key="ingredient_photo")
+        if photo and st.session_state.get("scanned") != photo.name:
+            with st.spinner("Looking at your ingredients..."):
+                options = getAllItems.getAllIngredient(AllRecipes)
+                found = ingredientScanner.ImageToIngredientScanner(save_photo(photo), options)
+            st.session_state.scanned = photo.name
+            st.session_state.have = sorted(found & options)
+        if photo:
+            if st.session_state.get("have"):
+                st.success("I can see: " + ", ".join(st.session_state.have))
+            else:
+                st.warning("I couldn't recognise any ingredients, try another photo.")
+
+
+def check_for_danger():
+    with st.expander("⚠️ Check my cooking"):
+        photo = st.file_uploader("Take or upload a photo of what you're cooking", type=["jpg", "jpeg", "png"], key="danger_photo")
+        if photo and st.session_state.get("checked") != photo.name:
+            with st.spinner("Checking..."):
+                st.session_state.issues = warningSystem.CheckForIssues(save_photo(photo))
+            st.session_state.checked = photo.name
+            big = [warningSystem.Issues[i][1] for i, size in st.session_state.issues if size == "big"]
+            if big:
+                textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
+        if photo:
+            for issue, size in st.session_state.get("issues", []):
+                message = warningSystem.Issues[issue][1]
+                if size == "big":
+                    st.error(message)
+                else:
+                    st.warning(message)
+            if not st.session_state.get("issues"):
+                st.success("Everything looks fine.")
+
+
+def search_recipes(AllRecipes, RecipeKeys):
+    scan_ingredients(AllRecipes)
+    with st.expander("Search recipes", expanded=bool(st.session_state.get("have"))):
+        query = st.text_input("Recipe name", placeholder="e.g. chicken")
+        have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)), key="have")
+        avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)))
+
+    if not (query or have or avoid):
+        return list(RecipeKeys.keys())
+
+    search = {"Text": {query} if query else set(), "Ingredient": set(have), "Allergen": set(avoid)}
+    ids = searchRecipes.searchRecipes(search, AllRecipes)
+    names = {r.get_recipe_id(): r.get_name() for r in AllRecipes}
+    return [names[i] for i in ids if i in names]
+
+
+@st.fragment(run_every=1)
+def show_timers():
+    for msg in timers.check_timers():
+        st.toast(msg)
+        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(msg))
+    for TimerId, t in list(timers.Timers.items()):
+        left = int(timers.time_left(TimerId))
+        c1, c2, c3 = st.columns([3, 1, 1])
+        c1.write(f"⏱ {t['name']}: {left // 60:02d}:{left % 60:02d}")
+        if c2.button("+1 min", key=f"add{TimerId}"):
+            timers.add_time(TimerId, 1, "minutes")
+        if c3.button("Cancel", key=f"cancel{TimerId}"):
+            timers.cancel_timer(TimerId)
+
+
 def cookbook_page():
  st.title("Your Cookbook")
 
@@ -118,7 +209,15 @@ def cookbook_page():
 
  else:
      st.subheader("Your available recipes")
-     selected_recipe = st.selectbox("Choose a recipe:",list(RecipeKeys.keys()))
+     options = search_recipes(AllRecipes, RecipeKeys)
+     if not options:
+         st.warning("No recipes match your search.")
+     selected_recipe = st.selectbox("Choose a recipe:", options)
+
+     if st.session_state.get("recipe") != selected_recipe:
+         st.session_state.recipe = selected_recipe
+         st.session_state.recipe_step = 0
+     current = st.session_state.recipe_step
 
      if selected_recipe:
          try:
@@ -141,14 +240,28 @@ def cookbook_page():
                      heading = title
                  else:
                      heading = f"Step {step_number + 1}: {title}"
-                 st.markdown(f"**{heading}**")
-
                  text = get_step_text(step)
-                 if text:
-                     st.write(text)
+                 if step_number == current:
+                     st.markdown(f"**👉 {heading}**")
+                     st.info(f"**{text}**")
                  else:
+                     st.markdown(f"**{heading}**")
+                     st.write(text)
+
+                 if not text:
                      methods = [m for m in dir(step) if not m.startswith("_")]
                      st.caption(f"No text getter found. Step methods: {methods}")
+
+             st.divider()
+             c1, c2, c3 = st.columns([2, 1, 1])
+             if c1.button("🔊 Read current step aloud"):
+                 say = clean_text(get_step_text(recipe.Get_step(current)))
+                 textToSpeech.PlayAudio(textToSpeech.TextToSpeech(say))
+             minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
+             if c3.button("⏱ Start timer"):
+                 timers.create_timer(minutes, "minutes", f"Step {current + 1}")
+             show_timers()
+             check_for_danger()
 
          except Exception as error:
              st.error("Could not display this recipe.")
@@ -157,11 +270,15 @@ def cookbook_page():
  st.divider()
 
  if st.button("Back", key="back-button"):
-     back_button()
+     if st.session_state.get("recipe_step", 0) > 0:
+         st.session_state.recipe_step -= 1
      st.rerun()
-     
+
  if st.button("Next step", key="next-button"):
-     st.rerun() #gonna work on this to make it bold every step 
+     recipe = AllRecipes[RecipeKeys[st.session_state.recipe]] if st.session_state.get("recipe") in RecipeKeys else None
+     if recipe and st.session_state.recipe_step < recipe.GetTotalSteps() - 1:
+         st.session_state.recipe_step += 1
+     st.rerun()
 
 def main():
 
