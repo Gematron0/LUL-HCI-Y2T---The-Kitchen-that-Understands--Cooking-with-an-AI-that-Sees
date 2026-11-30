@@ -59,16 +59,8 @@ def main():
     # logging.warning(f"{AllRecipes[RecipeKeys["test3"]].Get_step(1).getStepTitle()}")
 
     # code function that you need below hear
-    """
-    welcome to the cookbook app
-    """
 
-    while True:
-        time.sleep(10)
-        process = psutil.Process(os.getpid())
-        mem_mb = process.memory_info().rss / (1024 * 1024)
-        logging.info(f"memory amount: {mem_mb}")
-
+    
 
 
 if __name__ == "__main__":
