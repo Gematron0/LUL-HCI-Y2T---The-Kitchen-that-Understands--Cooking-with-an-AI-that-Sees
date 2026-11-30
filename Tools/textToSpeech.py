@@ -35,8 +35,9 @@ def downlodeTextToSpeechModel() -> None:
 
 
 def TextToSpeech(Text: str, AudioPath: str = "speech.wav") -> str:
+    global Voice
     if Voice is None:
-        downlodeTextToSpeechModel()
+        Voice = _load_cached_voice()
     with wave.open(AudioPath, "wb") as WavFile:
         WavFile.setnchannels(1)
         WavFile.setsampwidth(2)
