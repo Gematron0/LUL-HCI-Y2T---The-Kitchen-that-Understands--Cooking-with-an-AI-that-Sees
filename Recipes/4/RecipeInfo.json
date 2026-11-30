@@ -1,0 +1,13 @@
+{
+    "RecipeName": "Omelette",
+    "DisplayRecipeInSearch": true,
+    "ImagePath": "",
+    "ImageCenter": [
+        0,
+        0
+    ],
+    "Servings": 1,
+    "ExpectedTimeInDays": 0,
+    "ExpectedTimeInHours": 0,
+    "ExpectedTimeInMinuets": 10
+}
