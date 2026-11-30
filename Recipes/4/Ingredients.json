@@ -1,0 +1,27 @@
+[
+    {
+        "ingredient": "egg",
+        "amount": "3",
+        "type": ""
+    },
+    {
+        "ingredient": "milk",
+        "amount": "2",
+        "type": "tbs"
+    },
+    {
+        "ingredient": "salt",
+        "amount": "1",
+        "type": "g"
+    },
+    {
+        "ingredient": "butter",
+        "amount": "10",
+        "type": "g"
+    },
+    {
+        "ingredient": "cheese",
+        "amount": "20",
+        "type": "g"
+    }
+]

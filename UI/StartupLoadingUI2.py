@@ -8,6 +8,9 @@ import Tools.timers as timers
 import Tools.textToSpeech as textToSpeech
 import Tools.ingredientScanner as ingredientScanner
 import Tools.warningSystem as warningSystem
+import threading
+import cv2
+from streamlit_webrtc import webrtc_streamer, WebRtcMode
 
 
 def add_css():
@@ -83,6 +86,21 @@ def add_css():
         color: white;
     }
 
+    .chip {
+        display: inline-block;
+        background-color: #e03131;
+        color: white;
+        border-radius: 999px;
+        padding: 2px 12px;
+        margin: 2px;
+        font-size: 0.85em;
+    }
+
+    .camera-on {
+        color: #e03131;
+        font-weight: bold;
+    }
+
     </style>
     """, unsafe_allow_html=True)
 
@@ -147,7 +165,7 @@ def scan_ingredients(AllRecipes):
 
 
 def check_for_danger():
-    with st.expander("⚠️ Check my cooking"):
+    with st.expander("⚠️ No camera? Check a photo instead"):
         photo = st.file_uploader("Take or upload a photo of what you're cooking", type=["jpg", "jpeg", "png"], key="danger_photo")
         if photo and st.session_state.get("checked") != photo.name:
             with st.spinner("Checking..."):
@@ -168,19 +186,24 @@ def check_for_danger():
 
 
 def search_recipes(AllRecipes, RecipeKeys):
+    if "camera_have" in st.session_state:
+        st.session_state.have = st.session_state.pop("camera_have")
     scan_ingredients(AllRecipes)
     with st.expander("Search recipes", expanded=bool(st.session_state.get("have"))):
         query = st.text_input("Recipe name", placeholder="e.g. chicken")
         have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)), key="have")
-        avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)))
+        avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)), key="avoid")
 
     if not (query or have or avoid):
         return list(RecipeKeys.keys())
 
     search = {"Text": {query} if query else set(), "Ingredient": set(have), "Allergen": set(avoid)}
     ids = searchRecipes.searchRecipes(search, AllRecipes)
-    names = {r.get_recipe_id(): r.get_name() for r in AllRecipes}
-    return [names[i] for i in ids if i in names]
+    # never suggest a recipe that has one of the user's allergies
+    avoid_lower = {a.lower() for a in avoid}
+    safe = {r.get_recipe_id(): r.get_name() for r in AllRecipes
+            if not avoid_lower & {a.lower() for a in r.get_Allergies()}}
+    return [safe[i] for i in ids if i in safe]
 
 
 @st.fragment(run_every=1)
@@ -198,87 +221,168 @@ def show_timers():
             timers.cancel_timer(TimerId)
 
 
+DANGER_WORDS = ["boil", "hot", "oil", "oven", "knife", "cut", "fry", "burn", "steam"]
+
+
+def is_dangerous(text):
+    return any(word in str(text).lower() for word in DANGER_WORDS)
+
+
+@st.cache_resource
+def get_camera():
+    # only the newest frame is kept in memory, nothing is saved
+    return {"frame": None, "lock": threading.Lock()}
+
+
+def latest_frame_path():
+    camera = get_camera()
+    with camera["lock"]:
+        frame = None if camera["frame"] is None else camera["frame"].copy()
+    if frame is None:
+        return None
+    path = os.path.join(tempfile.gettempdir(), "camera_frame.jpg")
+    cv2.imwrite(path, frame)
+    return path
+
+
+@st.fragment(run_every=5)
+def watch_camera():
+    path = latest_frame_path()
+    if path is None:
+        return
+    issues = warningSystem.CheckForIssues(path)
+    os.remove(path)
+
+    for issue, size in issues:
+        message = warningSystem.Issues[issue][1]
+        if size == "big":
+            st.error(message)
+        else:
+            st.warning(message)
+
+    big = [warningSystem.Issues[i][1] for i, size in issues if size == "big"]
+    if big and big != st.session_state.get("last_warning"):
+        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
+    st.session_state.last_warning = big
+
+
+def camera_panel(AllRecipes):
+    camera = get_camera()
+
+    def on_frame(frame):
+        with camera["lock"]:
+            camera["frame"] = frame.to_ndarray(format="bgr24")
+        return frame
+
+    live = webrtc_streamer(
+        key="live-camera",
+        mode=WebRtcMode.SENDRECV,
+        video_frame_callback=on_frame,
+        media_stream_constraints={"video": True, "audio": False},
+        rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+    )
+
+    if live.state.playing:
+        st.markdown('<span class="camera-on">🔴 Camera on</span> · nothing is saved', unsafe_allow_html=True)
+        if st.button("📷 Scan ingredients from camera"):
+            path = latest_frame_path()
+            if path:
+                options = getAllItems.getAllIngredient(AllRecipes)
+                st.session_state.camera_have = sorted(ingredientScanner.ImageToIngredientScanner(path, options) & options)
+                os.remove(path)
+                st.rerun()
+        watch_camera()
+    else:
+        with camera["lock"]:
+            camera["frame"] = None
+        st.caption("Camera off. Press START to let the assistant see your cooking.")
+
+
+def steps_panel(recipe, current):
+    total = recipe.GetTotalSteps()
+    st.markdown("**STEPS**")
+    st.progress((current + 1) / total, text=f"Step {current + 1} of {total}")
+
+    for i in range(max(0, current - 1), min(total, current + 2)):
+        text = get_step_text(recipe.Get_step(i))
+        warning = " ⚠️" if is_dangerous(text) else ""
+        if i == current:
+            st.info(f"**Step {i + 1}{warning}**  \n**{clean_text(text)}**")
+        else:
+            st.caption(f"Step {i + 1}{warning}: {clean_text(text)}")
+
+
+def needed_now(recipe, current):
+    text = str(get_step_text(recipe.Get_step(current)))
+    ingredients = re.findall(r"\[([^,\]]+),", text)
+    equipment = [e for e in recipe.get_Equipment() if e.lower() in text.lower()]
+
+    st.markdown("**NEEDED NOW**")
+    st.caption("Ingredients: " + (", ".join(ingredients) or "nothing new"))
+    if equipment:
+        st.caption("Equipment: " + ", ".join(equipment))
+
+
 def cookbook_page():
- st.title("Your Cookbook")
+    st.title("Your Cookbook")
 
- AllRecipes = st.session_state.AllRecipes
- RecipeKeys = st.session_state.RecipeKeys
+    AllRecipes = st.session_state.AllRecipes
+    RecipeKeys = st.session_state.RecipeKeys
 
- if not RecipeKeys:
-     st.info("No recipes are currently available.")
+    if not RecipeKeys:
+        st.info("No recipes are currently available.")
+        return
 
- else:
-     st.subheader("Your available recipes")
-     options = search_recipes(AllRecipes, RecipeKeys)
-     if not options:
-         st.warning("No recipes match your search.")
-     selected_recipe = st.selectbox("Choose a recipe:", options)
+    st.subheader("Your available recipes")
+    options = search_recipes(AllRecipes, RecipeKeys)
+    if not options:
+        st.warning("No recipes match your search.")
+        return
+    selected_recipe = st.selectbox("Choose a recipe:", options)
 
-     if st.session_state.get("recipe") != selected_recipe:
-         st.session_state.recipe = selected_recipe
-         st.session_state.recipe_step = 0
-     current = st.session_state.recipe_step
+    if st.session_state.get("recipe") != selected_recipe:
+        st.session_state.recipe = selected_recipe
+        st.session_state.recipe_step = 0
+    current = st.session_state.recipe_step
+    recipe = AllRecipes[RecipeKeys[selected_recipe]]
 
-     if selected_recipe:
-         try:
-             recipe = AllRecipes[RecipeKeys[selected_recipe]]
+    avoid = st.session_state.get("avoid", [])
+    if avoid:
+        chips = "".join(f'<span class="chip">{a}</span>' for a in avoid)
+        st.markdown("Allergies: " + chips, unsafe_allow_html=True)
 
-             st.subheader(selected_recipe)
+    st.divider()
+    st.subheader(selected_recipe)
 
-             total_steps = recipe.GetTotalSteps()
+    left, right = st.columns([3, 2])
+    with left:
+        camera_panel(AllRecipes)
+    with right:
+        steps_panel(recipe, current)
+        needed_now(recipe, current)
 
-             st.write(f"Total steps: {total_steps}")
+    st.divider()
+    c1, c2, c3 = st.columns([2, 1, 1])
+    if c1.button("🔊 Read current step aloud"):
+        say = clean_text(get_step_text(recipe.Get_step(current)))
+        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(say))
+    minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
+    if c3.button("⏱ Start timer"):
+        timers.create_timer(minutes, "minutes", f"Step {current + 1}")
+    show_timers()
+    check_for_danger()
 
-             st.divider()
+    st.divider()
+    if st.button("Back", key="back-button"):
+        if current > 0:
+            st.session_state.recipe_step -= 1
+        st.rerun()
 
-             st.subheader("Instructions")
+    if st.button("Next step", key="next-button"):
+        if current < recipe.GetTotalSteps() - 1:
+            st.session_state.recipe_step += 1
+        st.rerun()
 
-             for step_number in range(total_steps): 
-                 step = recipe.Get_step(step_number)
-                 title = str(step.getStepTitle())
-                 if title.lower().startswith("step"):
-                     heading = title
-                 else:
-                     heading = f"Step {step_number + 1}: {title}"
-                 text = get_step_text(step)
-                 if step_number == current:
-                     st.markdown(f"**👉 {heading}**")
-                     st.info(f"**{text}**")
-                 else:
-                     st.markdown(f"**{heading}**")
-                     st.write(text)
-
-                 if not text:
-                     methods = [m for m in dir(step) if not m.startswith("_")]
-                     st.caption(f"No text getter found. Step methods: {methods}")
-
-             st.divider()
-             c1, c2, c3 = st.columns([2, 1, 1])
-             if c1.button("🔊 Read current step aloud"):
-                 say = clean_text(get_step_text(recipe.Get_step(current)))
-                 textToSpeech.PlayAudio(textToSpeech.TextToSpeech(say))
-             minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
-             if c3.button("⏱ Start timer"):
-                 timers.create_timer(minutes, "minutes", f"Step {current + 1}")
-             show_timers()
-             check_for_danger()
-
-         except Exception as error:
-             st.error("Could not display this recipe.")
-             st.exception(error)
-
- st.divider()
-
- if st.button("Back", key="back-button"):
-     if st.session_state.get("recipe_step", 0) > 0:
-         st.session_state.recipe_step -= 1
-     st.rerun()
-
- if st.button("Next step", key="next-button"):
-     recipe = AllRecipes[RecipeKeys[st.session_state.recipe]] if st.session_state.get("recipe") in RecipeKeys else None
-     if recipe and st.session_state.recipe_step < recipe.GetTotalSteps() - 1:
-         st.session_state.recipe_step += 1
-     st.rerun()
 
 def main():
 
