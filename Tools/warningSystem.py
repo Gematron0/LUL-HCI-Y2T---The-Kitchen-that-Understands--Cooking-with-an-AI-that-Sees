@@ -38,5 +38,7 @@ def CheckForIssues(ImagePath) -> list:
 
 def GetWarningText(ImagePath) -> str:
     # only the big issues get turned into text so the user isn't interrupted all the time
-    Messages = [Issues[Issue][1] for Issue, Size in CheckForIssues(ImagePath) if Size == "big"]
+    Messages = [
+        Issues[Issue][1] for Issue, Size in CheckForIssues(ImagePath) if Size == "big"
+    ]
     return " ".join(Messages)

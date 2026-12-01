@@ -28,6 +28,7 @@ def _load_cached_voice() -> PiperVoice:
 
     return PiperVoice.load(model_path, config_path=config_path)
 
+
 @st.cache_resource(show_spinner=False)
 def downlodeTextToSpeechModel() -> None:
     global Voice

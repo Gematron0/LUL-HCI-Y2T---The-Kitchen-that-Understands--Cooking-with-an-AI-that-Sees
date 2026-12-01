@@ -15,7 +15,8 @@ from streamlit_webrtc import webrtc_streamer, WebRtcMode
 
 def add_css():
 
-    st.markdown("""
+    st.markdown(
+        """
     <style>
 
     [data-testid="stAppViewContainer"] {
@@ -102,25 +103,32 @@ def add_css():
     }
 
     </style>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
+
 
 def start_loading(app_ui):
     add_css()
-    placeholder= app_ui.empty()
+    placeholder = app_ui.empty()
     with placeholder.container():
-       st.title("Voice Assistant AI Cooker")
-       st.header("Setting things up")
+        st.title("Voice Assistant AI Cooker")
+        st.header("Setting things up")
 
-       _, middle,_ = st.columns([1,2,1])
+        _, middle, _ = st.columns([1, 2, 1])
 
-       with middle:
-          master_bar = st.progress(0, text="Please wait while we complete some final checks")
-          sub_bar = st.progress(0, text="")
+        with middle:
+            master_bar = st.progress(
+                0, text="Please wait while we complete some final checks"
+            )
+            sub_bar = st.progress(0, text="")
 
     return placeholder, master_bar, sub_bar
 
+
 def stop_loading(placeholder):
     placeholder.empty()
+
 
 def next_page():
     st.session_state.step += 1
@@ -130,11 +138,13 @@ def back_button():
     if st.session_state.step > 1:
         st.session_state.step -= 1
 
+
 def get_step_text(step):
 
     if hasattr(step, "getStepInstructions"):
         return step.getStepInstructions()
     return None
+
 
 def clean_text(text):
     # "[soy sauce, 33%]" -> "soy sauce"
@@ -150,11 +160,17 @@ def save_photo(photo):
 
 def scan_ingredients(AllRecipes):
     with st.expander("📷 Scan my ingredients"):
-        photo = st.file_uploader("Take or upload a photo of your ingredients", type=["jpg", "jpeg", "png"], key="ingredient_photo")
+        photo = st.file_uploader(
+            "Take or upload a photo of your ingredients",
+            type=["jpg", "jpeg", "png"],
+            key="ingredient_photo",
+        )
         if photo and st.session_state.get("scanned") != photo.name:
             with st.spinner("Looking at your ingredients..."):
                 options = getAllItems.getAllIngredient(AllRecipes)
-                found = ingredientScanner.ImageToIngredientScanner(save_photo(photo), options)
+                found = ingredientScanner.ImageToIngredientScanner(
+                    save_photo(photo), options
+                )
             st.session_state.scanned = photo.name
             st.session_state.have = sorted(found & options)
         if photo:
@@ -166,12 +182,22 @@ def scan_ingredients(AllRecipes):
 
 def check_for_danger():
     with st.expander("⚠️ No camera? Check a photo instead"):
-        photo = st.file_uploader("Take or upload a photo of what you're cooking", type=["jpg", "jpeg", "png"], key="danger_photo")
+        photo = st.file_uploader(
+            "Take or upload a photo of what you're cooking",
+            type=["jpg", "jpeg", "png"],
+            key="danger_photo",
+        )
         if photo and st.session_state.get("checked") != photo.name:
             with st.spinner("Checking..."):
-                st.session_state.issues = warningSystem.CheckForIssues(save_photo(photo))
+                st.session_state.issues = warningSystem.CheckForIssues(
+                    save_photo(photo)
+                )
             st.session_state.checked = photo.name
-            big = [warningSystem.Issues[i][1] for i, size in st.session_state.issues if size == "big"]
+            big = [
+                warningSystem.Issues[i][1]
+                for i, size in st.session_state.issues
+                if size == "big"
+            ]
             if big:
                 textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
         if photo:
@@ -191,18 +217,33 @@ def search_recipes(AllRecipes, RecipeKeys):
     scan_ingredients(AllRecipes)
     with st.expander("Search recipes", expanded=bool(st.session_state.get("have"))):
         query = st.text_input("Recipe name", placeholder="e.g. chicken")
-        have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)), key="have")
-        avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)), key="avoid")
+        have = st.multiselect(
+            "Ingredients I have",
+            sorted(getAllItems.getAllIngredient(AllRecipes)),
+            key="have",
+        )
+        avoid = st.multiselect(
+            "Allergies to avoid",
+            sorted(getAllItems.getAllAllergen(AllRecipes)),
+            key="avoid",
+        )
 
     if not (query or have or avoid):
         return list(RecipeKeys.keys())
 
-    search = {"Text": {query} if query else set(), "Ingredient": set(have), "Allergen": set(avoid)}
+    search = {
+        "Text": {query} if query else set(),
+        "Ingredient": set(have),
+        "Allergen": set(avoid),
+    }
     ids = searchRecipes.searchRecipes(search, AllRecipes)
     # never suggest a recipe that has one of the user's allergies
     avoid_lower = {a.lower() for a in avoid}
-    safe = {r.get_recipe_id(): r.get_name() for r in AllRecipes
-            if not avoid_lower & {a.lower() for a in r.get_Allergies()}}
+    safe = {
+        r.get_recipe_id(): r.get_name()
+        for r in AllRecipes
+        if not avoid_lower & {a.lower() for a in r.get_Allergies()}
+    }
     return [safe[i] for i in ids if i in safe]
 
 
@@ -283,12 +324,17 @@ def camera_panel(AllRecipes):
     )
 
     if live.state.playing:
-        st.markdown('<span class="camera-on">🔴 Camera on</span> · nothing is saved', unsafe_allow_html=True)
+        st.markdown(
+            '<span class="camera-on">🔴 Camera on</span> · nothing is saved',
+            unsafe_allow_html=True,
+        )
         if st.button("📷 Scan ingredients from camera"):
             path = latest_frame_path()
             if path:
                 options = getAllItems.getAllIngredient(AllRecipes)
-                st.session_state.camera_have = sorted(ingredientScanner.ImageToIngredientScanner(path, options) & options)
+                st.session_state.camera_have = sorted(
+                    ingredientScanner.ImageToIngredientScanner(path, options) & options
+                )
                 os.remove(path)
                 st.rerun()
         watch_camera()

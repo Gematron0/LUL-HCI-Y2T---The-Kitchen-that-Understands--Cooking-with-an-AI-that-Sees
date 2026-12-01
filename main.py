@@ -22,7 +22,6 @@ import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
 
 
-
 def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
     AppUi = st.container()
@@ -40,7 +39,9 @@ def startup():
 
     # lode up all the recipes so that it can get displayed inside of the streamlit app into a class
     masterProgressBar.progress(67, text="updating recipes")
-    AllRecipes, RecipeKeys = convertRecipesIntoClass.ConvertRecipesIntoClass(subProgressBar)
+    AllRecipes, RecipeKeys = convertRecipesIntoClass.ConvertRecipesIntoClass(
+        subProgressBar
+    )
 
     # hands the recipes to the UI (StartuploadingUI2 reads them from session_state)
     st.session_state.AllRecipes = AllRecipes
@@ -64,7 +65,7 @@ def main():
     if "started" not in st.session_state:
         startup()
 
-    # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :) 
+    # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
     UI_page.main()
 
 

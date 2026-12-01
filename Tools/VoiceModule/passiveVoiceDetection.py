@@ -76,7 +76,6 @@ class _VoiceWorker:
         ):
             thread_to_join.join(timeout=2.0)
 
-
     def push_browser_audio(self, pcm):
 
         if pcm.dtype != np.int16:
@@ -94,9 +93,7 @@ class _VoiceWorker:
 
         with self._audio_buffer_lock:
 
-            self._audio_buffer = np.concatenate(
-                (self._audio_buffer, pcm)
-            )
+            self._audio_buffer = np.concatenate((self._audio_buffer, pcm))
 
             while len(self._audio_buffer) >= CHUNK:
 
@@ -124,10 +121,7 @@ class _VoiceWorker:
                 activeVoiceDetection.feed_audio(chunk)
 
             except Exception:
-                logging.exception(
-                    "Could not forward audio to active detection"
-                )
-
+                logging.exception("Could not forward audio to active detection")
 
     def _listen_loop(self):
 

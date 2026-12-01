@@ -4,6 +4,7 @@ import Tools.speechToText as speechToText
 import Tools.VoiceModule.quickSearch as quickSearch
 import Tools.textToSpeech as textToSpeech
 
+
 def downlodeSubPrograms(_subProgressBar) -> None:
     _subProgressBar.progress(0)
 

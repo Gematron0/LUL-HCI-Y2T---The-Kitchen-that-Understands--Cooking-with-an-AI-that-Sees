@@ -12,6 +12,8 @@ import convertRecipesIntoClass
 
 # downloading the model
 _classifier = None
+
+
 @st.cache_resource
 def _get_classifier():
     """Lazy-loads the model once so it doesn't reload on every run()."""
@@ -21,6 +23,7 @@ def _get_classifier():
             "zero-shot-classification", model="facebook/bart-large-mnli"
         )
     return _classifier
+
 
 @st.cache_resource(show_spinner=False)
 def downlodeQuickUnderstand():

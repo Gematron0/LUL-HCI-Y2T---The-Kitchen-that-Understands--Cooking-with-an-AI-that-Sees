@@ -10,6 +10,7 @@ import recipesClass
 
 AllRecipes = []
 
+
 def ConvertRecipesIntoClass(_subProgressBar):
     """
     This function converts all recipes into a class format for easier management and manipulation.
