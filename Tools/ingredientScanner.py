@@ -41,8 +41,7 @@ def ImageToIngredientScanner(ImagePath, TargetIngredients) -> set:
         raise RuntimeError("The loaded model does not support setting classes.")
 
     set_classes(TargetIngredients)
-
-    Predictions = model.predict(ImagePath, conf=0.2, iou=0.5, agnostic_nms=False)
+    Predictions = model.predict(ImagePath, conf=0.15, iou=0.5, agnostic_nms=False)
 
     logging.debug(f"AI results: {Predictions}")
 

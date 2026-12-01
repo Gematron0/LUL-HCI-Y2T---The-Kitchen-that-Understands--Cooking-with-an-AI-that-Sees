@@ -148,7 +148,7 @@ def start(app_ui):
         fun_facts = [
             "This project contains many different AIs",
             "This was only coded in 10 weeks",
-            "idk something",
+            "I ran out of fun fact to put in hear",
         ]
 
         fun_fact = random.choice(fun_facts)
