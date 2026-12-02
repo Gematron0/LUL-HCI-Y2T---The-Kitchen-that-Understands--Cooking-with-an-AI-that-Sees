@@ -13,10 +13,9 @@ import Tools.ingredientScanner as ingredientScanner
 import Tools.downlodeSubPrograms as downlodeSubPrograms
 import Tools.getAllItems as getAllItems
 import Tools.speechToText as speechToText
-import Tools.VoiceModule.passiveVoiceDetection as passiveVoiceDetection
-import Tools.VoiceModule.activeVoiceDetection as activeVoiceDetection
 import Tools.textToSpeech as textToSpeech
-import Tools.VoiceModule.quickSearch as quickSearch
+
+import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
@@ -59,16 +58,21 @@ def startup():
     LoadingUI_page.stop(placeholder)
     st.session_state.started = True
 
-
 def main():
-    # Streamlit reruns this file on every click so only start up the first time.
+    # Run startup only once per Streamlit session
     if "started" not in st.session_state:
         startup()
 
-    passiveVoiceDetection.start()
+    # Render the persistent microphone component on every Streamlit run.
+    VDR.RenderMicrophone()
+
+    # Render the rest of the application.
     UI_page.main()
 
+    # run pasive voice
+    VDR.PassiveVoiceDetect_Start()
 
+    
 if __name__ == "__main__":
 
     # Configure logging
