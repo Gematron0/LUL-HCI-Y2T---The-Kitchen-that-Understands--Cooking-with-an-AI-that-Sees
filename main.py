@@ -69,10 +69,9 @@ def main():
     # Render the rest of the application.
     UI_page.main()
 
-    # run pasive voice
     VDR.PassiveVoiceDetect_Start()
 
-    
+
 if __name__ == "__main__":
 
     # Configure logging
