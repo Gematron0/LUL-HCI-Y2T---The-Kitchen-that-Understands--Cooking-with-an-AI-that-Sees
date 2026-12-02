@@ -1,7 +1,6 @@
 
- # Below are all the sections and options you can have in
  ~/.streamlit/config.toml.
- 
+# Below are all the sections and options you can have in
 
 [global]
 
@@ -3972,4 +3971,3 @@
 #     "/home/jonas/.streamlit/secrets.toml",
 #     "/home/jonas/Documents/SoftwareEngneringY2/HumanComputerInteractions/GrupeProject/HCIProject/Human-Cumputer-Interaction-Project-LUL-HCI-/.streamlit/.streamlit/secrets.toml",
 # ]
-
