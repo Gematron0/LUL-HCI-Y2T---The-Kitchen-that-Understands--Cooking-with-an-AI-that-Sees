@@ -6,6 +6,7 @@ import numpy as np
 import threading
 import time
 
+from pathlib import Path
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 from openwakeword.model import Model
 
@@ -21,9 +22,14 @@ logging.basicConfig(
 
 logger = logging.getLogger("VoiceAssistant")
 
-MODEL_PATH = "hey_cookbook.onnx"
+logger.info("Passive voice detection module imported")
 
-logger.info("Starting wake-word test")
+
+# --------------------------------------------------
+# Model path
+# --------------------------------------------------
+
+MODEL_PATH = str(Path(__file__).with_name("hey_cookbook.onnx"))
 
 
 # --------------------------------------------------
@@ -33,11 +39,11 @@ logger.info("Starting wake-word test")
 state_lock = threading.Lock()
 
 assistant_state = {
-    "mode": "PASSIVE",
+    "mode": "STOPPED",
     "active_until": 0.0
 }
 
-logger.info("Assistant state initialized: PASSIVE")
+logger.info("Assistant state initialized: STOPPED")
 
 
 def get_assistant_mode():
@@ -55,7 +61,7 @@ def activate_assistant():
 
         assistant_state["mode"] = "ACTIVE"
 
-        # Temporary simulation: active for 5 seconds
+        # Temporary active period: 5 seconds
         assistant_state["active_until"] = time.monotonic() + 5.0
 
     logger.info("Wake word detected! Switching to ACTIVE mode")
@@ -75,7 +81,8 @@ def update_assistant_state():
                 assistant_state["active_until"] = 0.0
 
                 logger.info(
-                    "Temporary active period finished. Returning to PASSIVE mode"
+                    "Temporary active period finished. "
+                    "Returning to PASSIVE mode"
                 )
 
 
@@ -97,13 +104,9 @@ def load_wakeword_model():
     return model
 
 
-wakeword_model = load_wakeword_model()
-
-
 # --------------------------------------------------
 # Audio callback
 # --------------------------------------------------
-
 
 def create_audio_callback(model):
 
@@ -146,7 +149,10 @@ def create_audio_callback(model):
         # Check whether ACTIVE period has ended
         update_assistant_state()
 
-        # Ignore audio while ACTIVE
+        # ------------------------------------------
+        # ACTIVE MODE: Ignore audio
+        # ------------------------------------------
+
         if get_assistant_mode() != "PASSIVE":
 
             pending_audio = np.empty(0, dtype=np.int16)
@@ -154,7 +160,10 @@ def create_audio_callback(model):
 
             return frame
 
+        # ------------------------------------------
         # Resample microphone audio to 16 kHz
+        # ------------------------------------------
+
         resampled_frames = resampler.resample(frame)
 
         for resampled_frame in resampled_frames:
@@ -167,7 +176,10 @@ def create_audio_callback(model):
                 (pending_audio, audio)
             )
 
+        # ------------------------------------------
         # Process 80 ms chunks
+        # ------------------------------------------
+
         while len(pending_audio) >= 1280:
 
             audio_chunk = pending_audio[:1280]
@@ -175,8 +187,13 @@ def create_audio_callback(model):
 
             # Check state before prediction
             if get_assistant_mode() != "PASSIVE":
+
                 consecutive_detections = 0
                 break
+
+            # --------------------------------------
+            # Wake-word prediction
+            # --------------------------------------
 
             prediction = model.predict(audio_chunk)
 
@@ -192,9 +209,9 @@ def create_audio_callback(model):
                     score
                 )
 
-            # ------------------------------------------
+            # --------------------------------------
             # Rearming protection
-            # ------------------------------------------
+            # --------------------------------------
 
             if needs_rearm:
 
@@ -218,16 +235,16 @@ def create_audio_callback(model):
 
                 continue
 
-            # ------------------------------------------
+            # --------------------------------------
             # Cooldown
-            # ------------------------------------------
+            # --------------------------------------
 
             if time.monotonic() < cooldown_until:
                 continue
 
-            # ------------------------------------------
+            # --------------------------------------
             # Wake-word detection
-            # ------------------------------------------
+            # --------------------------------------
 
             if score >= detection_threshold:
 
@@ -267,47 +284,75 @@ def create_audio_callback(model):
 
     return audio_frame_callback
 
-# -----------------------------------------
-# Streamlit application
-# -----------------------------------------
 
-st.title("Voice Assistant - Wake-word State Test")
+# --------------------------------------------------
+# Passive voice detection controls
+# --------------------------------------------------
 
-st.write("Say 'Hey Cookbook' to activate the assistant.")
+def PassiveVoiceDetect_Start():
 
-# Load model
-model = load_wakeword_model()
+    with state_lock:
 
-# Create callback
-audio_callback = create_audio_callback(model)
+        if assistant_state["mode"] == "STOPPED":
 
+            assistant_state["mode"] = "PASSIVE"
+            assistant_state["active_until"] = 0.0
+
+            logger.info("Starting passive voice detection")
+
+        else:
+
+            logger.info(
+                "Voice detection already running. Current mode: %s",
+                assistant_state["mode"]
+            )
+
+
+def PassiveVoiceDetect_End():
+
+    logger.info("Stopping passive voice detection")
+
+    with state_lock:
+
+        assistant_state["mode"] = "STOPPED"
+        assistant_state["active_until"] = 0.0
+
+    logger.info("Assistant mode: STOPPED")
+
+
+# --------------------------------------------------
 # Start microphone
-webrtc_ctx = webrtc_streamer(
-    key="wakeword-state-test",
-    mode=WebRtcMode.SENDONLY,
-    audio_frame_callback=audio_callback,
-    media_stream_constraints={
-        "audio": True,
-        "video": False
-    },
-    async_processing=True
-)
+# --------------------------------------------------
 
-# -----------------------------------------
-# Display current state
-# -----------------------------------------
+def start_microphone():
 
-if webrtc_ctx.state.playing:
-    st.success("Microphone is connected")
-else:
-    st.warning("Waiting for microphone connection")
+    logger.info("Rendering microphone WebRTC component")
 
-current_mode = get_assistant_mode()
+    # Create callback only once per Streamlit session
+    if "wakeword_audio_callback" not in st.session_state:
 
-if current_mode == "PASSIVE":
-    st.info("PASSIVE: Listening for Hey Cookbook")
-else:
-    st.warning("ACTIVE: Wake-word detection paused")
+        logger.info("Creating persistent wake-word audio callback")
 
-if st.button("Refresh status"):
-    st.rerun()
+        model = load_wakeword_model()
+
+        st.session_state.wakeword_audio_callback = (
+            create_audio_callback(model)
+        )
+
+    else:
+
+        logger.info("Reusing existing wake-word audio callback")
+
+    # Keep the same component key across reruns
+    webrtc_ctx = webrtc_streamer(
+        key="wakeword-main",
+        mode=WebRtcMode.SENDONLY,
+        audio_frame_callback=st.session_state.wakeword_audio_callback,
+        media_stream_constraints={
+            "audio": True,
+            "video": False
+        },
+        async_processing=True
+    )
+
+    return webrtc_ctx

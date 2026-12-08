@@ -132,7 +132,7 @@ def create_audio_callback(model):
 
     # Detection settings
     consecutive_detections = 0
-    detection_threshold = 0.5
+    detection_threshold = 0.1
     required_detections = 2
 
     # Rearming settings
@@ -160,12 +160,17 @@ def create_audio_callback(model):
     speech_started = False
     silence_frames = 0
 
-    # 1 second / 20 ms = 50 frames
-    required_silence_frames = 50
+    # 1.5 seconds / 20 ms = 75 frames
+    required_silence_frames = 75
+
+    # Keep a short tail of passive audio so speech immediately after the
+    # wake word is not lost while the wake-word model confirms activation.
+    pre_roll_samples = 4000
+    pre_roll_audio = np.empty(0, dtype=np.int16)
 
     logger.info(
         "VAD settings initialised: "
-        "20 ms frames, 1 second silence threshold"
+        "20 ms frames, 1.5 second silence threshold"
     )
 
 
@@ -180,6 +185,7 @@ def create_audio_callback(model):
         nonlocal active_pending_audio
         nonlocal speech_started
         nonlocal silence_frames
+        nonlocal pre_roll_audio
 
         # Check whether ACTIVE period has ended
         update_assistant_state()
@@ -241,7 +247,7 @@ def create_audio_callback(model):
                                 assistant_state["active_until"] = 0.0
 
                         logger.info(
-                            "1 second of silence detected. "
+                            "1.5 seconds of silence detected. "
                             "Returning to PASSIVE mode"
                         )
                         # Save the completed voice recording
@@ -277,6 +283,7 @@ def create_audio_callback(model):
         if current_mode != "PASSIVE":
 
             pending_audio = np.empty(0, dtype=np.int16)
+            pre_roll_audio = np.empty(0, dtype=np.int16)
             consecutive_detections = 0
 
             return frame
@@ -299,6 +306,10 @@ def create_audio_callback(model):
 
             audio_chunk = pending_audio[:1280]
             pending_audio = pending_audio[1280:]
+
+            pre_roll_audio = np.concatenate(
+                (pre_roll_audio, audio_chunk)
+            )[-pre_roll_samples:]
 
             # Check microphone input volume
             audio_rms = np.sqrt(np.mean(audio_chunk.astype(np.float32) ** 2))
@@ -380,6 +391,18 @@ def create_audio_callback(model):
                             "Wake-word activation confirmed"
                         )
 
+                        with state_lock:
+                            if assistant_state["mode"] == "ACTIVE":
+                                if pre_roll_audio.size:
+                                    assistant_state["active_audio_chunks"].append(
+                                        pre_roll_audio.copy()
+                                    )
+                                if pending_audio.size:
+                                    assistant_state["active_audio_chunks"].append(
+                                        pending_audio.copy()
+                                    )
+
+                        pre_roll_audio = np.empty(0, dtype=np.int16)
                         cooldown_until = (
                             time.monotonic() + cooldown_seconds
                         )
