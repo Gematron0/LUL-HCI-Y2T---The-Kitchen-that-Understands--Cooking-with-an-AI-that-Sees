@@ -4,9 +4,10 @@ import wave
 import threading
 import time
 from pathlib import Path
-
 import numpy as np
 import webrtcvad
+import threading
+import Tools.VoiceModule.VoiceDetectionRunner as VoiceDetectionRunner
 
 RECORDINGS_DIR = Path(__file__).parent / "Recordings"
 
@@ -56,8 +57,9 @@ def save_recording(audio):
         return None
 
 
+
 def _save_manual_recording(chunks):
-    """Save the manually recorded audio."""
+    """Save manual audio and start processing after a successful save."""
 
     if not chunks:
         logging.warning("No manual audio recorded")
@@ -66,7 +68,6 @@ def _save_manual_recording(chunks):
     audio = np.concatenate(chunks)
 
     RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
-
     path = RECORDINGS_DIR / "command_recording.wav"
 
     try:
@@ -74,14 +75,33 @@ def _save_manual_recording(chunks):
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
             wav_file.setframerate(SAMPLE_RATE)
-            wav_file.writeframes(audio.tobytes())
+            wav_file.writeframes(
+                audio.astype(np.int16, copy=False).tobytes()
+            )
 
         logging.info("Manual recording saved: %s", path)
+
+        # Start audio processing in a background thread.
+        threading.Thread(
+            target=_process_manual_recording,
+            args=(path,),
+            daemon=True
+        ).start()
+
         return path
 
     except Exception:
         logging.exception("Failed to save manual recording")
         return None
+
+
+def _process_manual_recording(path):
+    """Process the saved manual recording."""
+    try:
+        logging.info("Starting processing of manual recording: %s", path)
+        VoiceDetectionRunner.ProcessAudio()
+    except Exception:
+        logging.exception("Manual voice processing failed")
 
 
 def ActiveVoiceDetect_Start():

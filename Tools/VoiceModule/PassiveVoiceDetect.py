@@ -10,6 +10,7 @@ from streamlit_webrtc import webrtc_streamer, WebRtcMode
 from openwakeword.model import Model
 
 import Tools.VoiceModule.ActiveVoiceDetect as ActiveVoiceDetect
+import Tools.VoiceModule.VoiceDetectionRunner as VoiceDetectionRunner
 
 # --------------------------------------------------
 # Logging
@@ -297,7 +298,18 @@ def create_audio_callback(model):
                         assistant_state["active_until"] = 0.0
 
                 # Save the completed voice recording
-                ActiveVoiceDetect.save_recording(get_active_audio())
+                saved_path = ActiveVoiceDetect.save_recording(get_active_audio())
+                if saved_path is not None:
+
+                    logger.info("Recording saved. Starting audio processing...")
+
+                    threading.Thread(
+                        target=VoiceDetectionRunner.ProcessAudio,
+                        daemon=True
+                    ).start()
+
+                else:
+                    logger.error("Recording could not be saved. Audio processing skipped.")
 
                 # Clear the recording buffer
                 with state_lock:

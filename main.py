@@ -70,6 +70,7 @@ def main():
     UI_page.main()
 
     # VDR.RenderMicrophone()
+    VDR.SetInterests(["talking about trains", "Talking about Allergens"])
     VDR.ActiveVoiceDetect_Start()
     VDR.PassiveVoiceDetect_Start()
 

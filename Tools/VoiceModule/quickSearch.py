@@ -14,7 +14,7 @@ import convertRecipesIntoClass
 _classifier = None
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def _get_classifier():
     """Lazy-loads the model once so it doesn't reload on every run()."""
     global _classifier
