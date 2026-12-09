@@ -69,6 +69,8 @@ def main():
     # Render the rest of the application.
     UI_page.main()
 
+    # VDR.RenderMicrophone()
+    VDR.ActiveVoiceDetect_Start()
     VDR.PassiveVoiceDetect_Start()
 
 

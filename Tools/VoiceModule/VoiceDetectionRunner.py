@@ -1,5 +1,6 @@
 import Tools.VoiceModule.quickSearch as quickSearch
 import Tools.VoiceModule.PassiveVoiceDetect as PVD
+import Tools.VoiceModule.ActiveVoiceDetect as AVD
 
 def PassiveVoiceDetect_Start():
     PVD.PassiveVoiceDetect_Start()
@@ -11,7 +12,7 @@ def RenderMicrophone():
     PVD.start_microphone()
 
 def ActiveVoiceDetect_Start():
-    return
+    AVD.ActiveVoiceDetect_Start()
 
 def ProcessAudio():
     return

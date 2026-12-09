@@ -9,7 +9,7 @@ import webrtcvad
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 from openwakeword.model import Model
 
-from Tools.VoiceModule.ActiveVoiceDetect import save_recording
+import Tools.VoiceModule.ActiveVoiceDetect as ActiveVoiceDetect
 
 # --------------------------------------------------
 # Logging
@@ -122,7 +122,15 @@ def create_audio_callback(model):
 
     logger.info("Creating audio callback")
 
+    # Original resampler for passive wake-word detection
     resampler = av.AudioResampler(
+        format="s16",
+        layout="mono",
+        rate=16000
+    )
+
+    # Separate resampler for manual recording
+    manual_resampler = av.AudioResampler(
         format="s16",
         layout="mono",
         rate=16000
@@ -146,6 +154,9 @@ def create_audio_callback(model):
 
     # Logging
     prediction_count = 0
+
+    # time
+    active_recording_started_at = None
 
 
     # --------------------------------------------------
@@ -176,6 +187,15 @@ def create_audio_callback(model):
 
     def audio_frame_callback(frame: av.AudioFrame) -> av.AudioFrame:
 
+        # Capture audio for independent manual recording
+        manual_frames = manual_resampler.resample(frame)
+
+        for manual_frame in manual_frames:
+            manual_audio = manual_frame.to_ndarray().reshape(-1)
+            manual_audio = manual_audio.astype(np.int16, copy=False)
+
+            ActiveVoiceDetect.add_audio_chunk(manual_audio)
+
         nonlocal pending_audio
         nonlocal consecutive_detections
         nonlocal needs_rearm
@@ -186,6 +206,7 @@ def create_audio_callback(model):
         nonlocal speech_started
         nonlocal silence_frames
         nonlocal pre_roll_audio
+        nonlocal active_recording_started_at
 
         # Check whether ACTIVE period has ended
         update_assistant_state()
@@ -197,6 +218,10 @@ def create_audio_callback(model):
         # ------------------------------------------
 
         if current_mode == "ACTIVE":
+
+            # Start the recording timer when ACTIVE mode begins
+            if active_recording_started_at is None:
+                active_recording_started_at = time.time()
 
             # Convert microphone audio to 16 kHz
             resampled_frames = resampler.resample(frame)
@@ -218,8 +243,19 @@ def create_audio_callback(model):
                     (active_pending_audio, audio)
                 )
 
+            # Check maximum recording duration
+            recording_time = time.time() - active_recording_started_at
+
+            should_stop_recording = recording_time >= 10
+
+            if should_stop_recording:
+                logger.info(
+                    "10-second recording limit reached. "
+                    "Returning to PASSIVE mode"
+                )
+
             # Process audio in 20 ms frames
-            while len(active_pending_audio) >= 320:
+            while len(active_pending_audio) >= 320 and not should_stop_recording:
 
                 vad_frame = active_pending_audio[:320]
                 active_pending_audio = active_pending_audio[320:]
@@ -241,35 +277,41 @@ def create_audio_callback(model):
 
                     if silence_frames >= required_silence_frames:
 
-                        with state_lock:
-                            if assistant_state["mode"] == "ACTIVE":
-                                assistant_state["mode"] = "PASSIVE"
-                                assistant_state["active_until"] = 0.0
-
                         logger.info(
                             "1.5 seconds of silence detected. "
                             "Returning to PASSIVE mode"
                         )
-                        # Save the completed voice recording
-                        audio = get_active_audio()
-                        save_recording(audio)
 
-                        # Clear the recording buffer
-                        with state_lock:
-                            assistant_state["active_audio_chunks"] = []
-
-                        model.reset()
-                        logger.info("Wake-word prediction history reset")
-                        
-                        # Reset VAD state
-                        active_pending_audio = np.empty(
-                            0, dtype=np.int16
-                        )
-
-                        speech_started = False
-                        silence_frames = 0
-
+                        should_stop_recording = True
                         break
+
+            # ------------------------------------------
+            # STOP RECORDING: Silence OR 10 seconds
+            # ------------------------------------------
+
+            if should_stop_recording:
+
+                with state_lock:
+                    if assistant_state["mode"] == "ACTIVE":
+                        assistant_state["mode"] = "PASSIVE"
+                        assistant_state["active_until"] = 0.0
+
+                # Save the completed voice recording
+                ActiveVoiceDetect.save_recording(get_active_audio())
+
+                # Clear the recording buffer
+                with state_lock:
+                    assistant_state["active_audio_chunks"] = []
+
+                model.reset()
+                logger.info("Wake-word prediction history reset")
+
+                # Reset recording and VAD state
+                active_pending_audio = np.empty(0, dtype=np.int16)
+
+                speech_started = False
+                silence_frames = 0
+                active_recording_started_at = None
 
             pending_audio = np.empty(0, dtype=np.int16)
             consecutive_detections = 0
@@ -341,25 +383,18 @@ def create_audio_callback(model):
             # ------------------------------------------
 
             if needs_rearm:
-
                 if score < detection_threshold:
-
                     low_score_count += 1
-
                     if low_score_count >= required_low_scores:
-
                         needs_rearm = False
                         low_score_count = 0
-
                         logger.info(
                             "Silence detected. "
                             "Wake-word detection rearmed."
                         )
 
                 else:
-
                     low_score_count = 0
-
                 continue
 
             # ------------------------------------------
