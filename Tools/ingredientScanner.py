@@ -12,7 +12,7 @@ def downlodeIngredientScannerModel() -> None:
     Start = time.time()
     logging.info(f"Downloading yolov8x-worldv2.pt")
     YOLO("yolov8x-worldv2.pt")
-    logging.info(f"DownLode compleat; time: {Start-time.time()}")
+    logging.info(f"DownLode compleat; time: {time.time()-Start}")
     return None
 
 

@@ -43,6 +43,8 @@ def ProcessAudio():
         returned_value = [expected_want, extracted_info]
         RESULTSRETURN.put(returned_value)
 
+    
+
 def SetInterests(intents: list):
     quickSearch.set_intents(intents)
 
