@@ -64,19 +64,8 @@ def main():
     if "started" not in st.session_state:
         startup()
 
-    # Render the persistent microphone component on every Streamlit run.
-    VDR.RenderMicrophone()
-
     # Render the rest of the application.
     UI_page.main()
-
-    # VDR.RenderMicrophone()
-    VDR.SetInterests(["talking about trains", "Talking about Allergens"])
-    VDR.ActiveVoiceDetect_Start()
-    VDR.PassiveVoiceDetect_Start()
-
-    VDR.SetCurrentImage("images.jpeg")
-    VDR._runLLM()
 
 
 if __name__ == "__main__":

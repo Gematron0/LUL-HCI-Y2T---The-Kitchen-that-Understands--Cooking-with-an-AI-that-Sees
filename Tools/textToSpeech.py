@@ -48,17 +48,16 @@ def TextToSpeech(Text: str, AudioPath: str = "speech.wav") -> str:
     return AudioPath
 
 
-def PlayAudio(
-    file_path: str = "speech.wav",
-    mime_type: str | None = None,
-    container=None,
-) -> None:
+def PlayAudio(file_path: str = "speech.wav", mime_type: str | None = None, container=None, ) -> None:
     logging.info(f"attempting to play audio: {file_path}")
     audio_mime_type = (
         mime_type or mimetypes.guess_type(file_path)[0] or "audio/wav"
     )
     if audio_mime_type == "audio/x-wav":
         audio_mime_type = "audio/wav"
+
+    logging.info(f"mine type: {audio_mime_type}")
+    logging.info(f"audio file: {file_path}")
     with open(file_path, "rb") as f:
         b64 = base64.b64encode(f.read()).decode()
     html = f"""

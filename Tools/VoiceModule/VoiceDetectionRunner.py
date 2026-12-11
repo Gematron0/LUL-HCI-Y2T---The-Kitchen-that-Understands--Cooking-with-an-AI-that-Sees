@@ -49,6 +49,14 @@ def ProcessAudio():
         returned_value = [expected_want, extracted_info]
         RESULTSRETURN.put(returned_value)
 
+    image_text = LLM.runImageDescriber(image_path=None, help_needs=sentence)
+    logging.info(f"image text: {image_text}")
+    return_text = LLM.runLLM(sentence, image_text, expected_want)
+    logging.info(f"help: {return_text}")
+
+    returned_value = [expected_want, return_text]
+    RESULTSRETURN.put(returned_value)
+
 
 def SetInterests(intents: list):
     quickSearch.set_intents(intents)
@@ -71,5 +79,13 @@ def SetCurrentImage(image_path: str):
     LLM.setCurrentImage(image_path)
 
 
-def _runLLM():
-    LLM.runImageDescriber()
+def clearCurrentImage():
+    LLM.resetCurrentImage()
+
+
+def setRecepeyAndStep(RecepyID: int, StepNumber: int) -> None:
+    LLM.setRecepySelection(RecepyID, StepNumber)
+
+
+def clearRecepeyAndStep() -> None:
+    LLM.resetRecepySelection()
