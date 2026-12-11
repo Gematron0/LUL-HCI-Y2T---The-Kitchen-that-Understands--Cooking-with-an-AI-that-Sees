@@ -127,17 +127,17 @@ def _Css() -> None:
     .dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 1rem; }   /* 1rem cancels the margin Streamlit puts under text */
     .dots .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #31333f; }
     .dots .dot.on { background: #31333f; }
-    .st-key-back-button button, .st-key-next-button button { border-radius: 999px; padding: .35rem 1.6rem; background: #fff;
+    .st-key-settings-back button, .st-key-settings-next button { border-radius: 999px; padding: .35rem 1.6rem; background: #fff;
                                                               transition: background-color .25s, color .25s; }
-    .st-key-back-button button { border: 1px solid #e03131 !important; color: #e03131 !important; }
-    .st-key-next-button button { border: 1px solid #1971c2 !important; color: #1971c2 !important; }
-    .st-key-back-button button:hover:not(:disabled) { background: #e03131 !important; color: #fff !important; }
-    .st-key-next-button button:hover:not(:disabled) { background: #1971c2 !important; color: #fff !important; }
+    .st-key-settings-back button { border: 1px solid #e03131 !important; color: #e03131 !important; }
+    .st-key-settings-next button { border: 1px solid #1971c2 !important; color: #1971c2 !important; }
+    .st-key-settings-back button:hover:not(:disabled) { background: #e03131 !important; color: #fff !important; }
+    .st-key-settings-next button:hover:not(:disabled) { background: #1971c2 !important; color: #fff !important; }
     /* the four footer items stay in one row, also on a phone (Streamlit would stack them) */
     .st-key-settings-footer [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem; }
     .st-key-settings-footer [data-testid="stColumn"] { min-width: 0 !important; }
     .st-key-settings-footer button { padding-left: .9rem; padding-right: .9rem; }
-    .st-key-skip-button button { border: none !important; background: transparent !important; text-decoration: underline;
+    .st-key-settings-skip button { border: none !important; background: transparent !important; text-decoration: underline;
                                  color: #6b6f7b !important; }
     </style>
     """,
@@ -154,14 +154,16 @@ def _Advance() -> None:
 
 
 def _Footer(Current: int, Total: int, OnBack, OnNext, OnSkip) -> None:
+    # the keys start with "settings-" because the cookbook has its own "back-button" and "next-button":
+    # with the same key, pressing Next here also counted as pressing "Next step" there (the recipe opened on step 2)
     st.write("")
     with st.container(key="settings-footer"):
         Left, Middle, Skip, Next = st.columns([1.2, 3, 1, 1.2], vertical_alignment="center")
-        Left.button("Back", key="back-button", on_click=OnBack, disabled=OnBack is None)
+        Left.button("Back", key="settings-back", on_click=OnBack, disabled=OnBack is None)
         Dots = "".join(f'<span class="dot{" on" if Number == Current else ""}"></span>' for Number in range(1, Total + 1))
         Middle.markdown(f'<div class="dots" role="img" aria-label="Page {Current} of {Total}">{Dots}</div>', unsafe_allow_html=True)
-        Skip.button("Skip", key="skip-button", on_click=OnSkip or OnNext or _Advance)
-        Next.button("Next", key="next-button", on_click=OnNext or _Advance)
+        Skip.button("Skip", key="settings-skip", on_click=OnSkip or OnNext or _Advance)
+        Next.button("Next", key="settings-next", on_click=OnNext or _Advance)
 
 
 def page(Current: int = 1, Total: int = 3, OnBack=None, OnNext=None, OnSkip=None) -> None:
