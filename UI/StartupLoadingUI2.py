@@ -8,6 +8,7 @@ import Tools.timers as timers
 import Tools.textToSpeech as textToSpeech
 import Tools.ingredientScanner as ingredientScanner
 import Tools.warningSystem as warningSystem
+import UI.RecipeResults as RecipeResults
 import threading
 import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
@@ -216,7 +217,7 @@ def search_recipes(AllRecipes, RecipeKeys):
         st.session_state.have = st.session_state.pop("camera_have")
     scan_ingredients(AllRecipes)
     with st.expander("Search recipes", expanded=bool(st.session_state.get("have"))):
-        query = st.text_input("Recipe name", placeholder="e.g. chicken")
+        query = st.text_input("Recipe name", placeholder="e.g. chicken", key="query")
         have = st.multiselect(
             "Ingredients I have",
             sorted(getAllItems.getAllIngredient(AllRecipes)),
@@ -368,6 +369,9 @@ def needed_now(recipe, current):
     if equipment:
         st.caption("Equipment: " + ", ".join(equipment))
 
+def open_recipe(recipe_id):
+    # runs when "Open this recipe" is pressed, before the page runs again
+    st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name()
 
 def cookbook_page():
     st.title("Your Cookbook")
@@ -384,7 +388,19 @@ def cookbook_page():
     if not options:
         st.warning("No recipes match your search.")
         return
-    selected_recipe = st.selectbox("Choose a recipe:", options)
+    
+    # a new search starts on the best match again
+    if st.session_state.get("options_seen") != options:
+        st.session_state.options_seen = options
+        st.session_state.recipe_choice = options[0]
+
+    # the recipes of the search, best match first
+    if st.session_state.get("query") or st.session_state.get("have") or st.session_state.get("avoid"):
+        st.subheader("Search results")
+        RecipeResults.DisplayRecipes([RecipeKeys[name] for name in options], AllRecipes, OnOpen=open_recipe)
+        st.divider()
+
+    selected_recipe = st.selectbox("Choose a recipe:", options, key="recipe_choice")
 
     if st.session_state.get("recipe") != selected_recipe:
         st.session_state.recipe = selected_recipe
