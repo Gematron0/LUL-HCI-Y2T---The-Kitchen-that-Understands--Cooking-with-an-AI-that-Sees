@@ -20,7 +20,7 @@ import Tools.VoiceModule.quickSearch as quickSearch
 
 import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
-
+import UI.WarningPanel as WarningPanel
 
 def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
@@ -65,8 +65,13 @@ def main():
     if "started" not in st.session_state:
         startup()
 
-    UI_page.main()
 
+    # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
+    WarningTop = st.container()
+
+
+    UI_page.main()
+    WarningPanel.Run(WarningTop)
 
 if __name__ == "__main__":
 

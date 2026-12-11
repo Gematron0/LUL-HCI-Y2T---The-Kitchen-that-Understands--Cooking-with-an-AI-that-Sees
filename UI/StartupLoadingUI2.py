@@ -263,11 +263,8 @@ def show_timers():
             timers.cancel_timer(TimerId)
 
 
-DANGER_WORDS = ["boil", "hot", "oil", "oven", "knife", "cut", "fry", "burn", "steam"]
-
-
 def is_dangerous(text):
-    return any(word in str(text).lower() for word in DANGER_WORDS)
+    return warningSystem.IsDangerousStep(text)
 
 
 @st.cache_resource
