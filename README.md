@@ -1,3 +1,5 @@
+https://github.com/Gematron0/LUL-HCI-Y2T---The-Kitchen-that-Understands--Cooking-with-an-AI-that-Sees
+
 # (LUL/HCI/Y2T) The Kitchen that Understands: Cooking with an AI that Sees
 ## project basics
 the project revolves on producing an application for day to day use for making a better cooking experience for the end user

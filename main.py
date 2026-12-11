@@ -65,8 +65,11 @@ def main():
     if "started" not in st.session_state:
         startup()
 
+
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
     WarningTop = st.container()
+
+
     UI_page.main()
     WarningPanel.Run(WarningTop)
 
