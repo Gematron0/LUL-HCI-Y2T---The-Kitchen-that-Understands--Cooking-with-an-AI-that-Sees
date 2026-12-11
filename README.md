@@ -22,12 +22,16 @@ there are 2 diffrent ways
 * ```make all``` will run both ```make setup``` and ```make run```
 
 2) manual way
-* go create a vert environment ```python3 -m venv venv``` and activate it
-    * linux and mac: ```source .venv/bin/activate```
-    * Windows: ```source .\.venv\Scripts\activate.bat```
-* install the packages needed to run the program```pip install -r requirements.txt```
-* run the command ```streamlit run main.py```
+* go create a virtual environment (python 3.11 is the one the project is made for) and activate it
+    * linux and mac: ```python3 -m venv .venv``` and ```source .venv/bin/activate```
+    * Windows (PowerShell): ```py -3.11 -m venv .venv``` and ```.\.venv\Scripts\Activate.ps1```
+        * if PowerShell says that running scripts is disabled: ```Set-ExecutionPolicy -Scope Process RemoteSigned``` and try again
+    * Windows (cmd): ```.\.venv\Scripts\activate.bat```
+* install the packages needed to run the program
+    * linux: ```pip install -r requirements.txt```
+    * Windows and mac: ```python install_requirements.py``` (requirements.txt has some lines (nvidia-, cuda-, triton) that only exist on linux, the script leaves them out)
+* run the command ```streamlit run main.py``` (if the terminal says that streamlit is not recognized: ```python -m streamlit run main.py```)
 
 if you have new packages you added, run this command ```pip freeze > requirements.txt```
 
-you will know if the code ran by at the current stage, there is a flash of a loading screen, and then just a blank window
+you will know if the code ran when there is a flash of a loading screen, and then the User settings page (microphone, speaker, camera) opens, after it comes the cookbook

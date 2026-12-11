@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen devices</title>
+<style>
+  :root {
+    --accent: #e03131;
+    --ok: #2f9e44;
+    --warn: #e67700;
+    --text: #31333f;
+    --muted: #6b6f7b;
+    --border: #cfd2da;
+    --field: #ffffff;
+    --track: #dfe2e8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: transparent; color: var(--text);
+               font-family: "Source Sans Pro", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; }
+  body { padding: 4px 2px 8px; }
+
+  /* two columns like the wireframe, one column on a narrow screen */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 36px; align-items: start; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .row-gap { margin-top: 14px; }
+
+  label, .label { font-size: .76rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .assistant { align-self: center; }
+
+  select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--field);
+           color: var(--text); font: inherit; }
+  select:disabled { opacity: .6; }
+  select:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid rgba(224, 49, 49, .45); outline-offset: 2px; }
+
+  /* sliders: 0 ---o--- 100 */
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  .slider-row .end { font-size: .8rem; color: var(--muted); min-width: 1.6em; text-align: center; }
+  .slider-row output { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 22px; background: transparent; margin: 0; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+      background: linear-gradient(to right, var(--accent) var(--fill, 50%), var(--track) var(--fill, 50%)); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+      background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
+  input[type=range]:disabled { opacity: .5; cursor: not-allowed; }
+
+  .check { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--text);
+           font-weight: 600; margin-top: 8px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .hint { margin: 0; font-size: .85rem; color: var(--muted); }
+
+  .pill { border: 1px solid var(--accent); color: var(--accent); background: #fff; border-radius: 999px; padding: 9px 22px; font: inherit;
+          font-weight: 600; cursor: pointer; transition: background-color .25s, color .25s; align-self: flex-start; }
+  .pill:hover:not(:disabled) { background: var(--accent); color: #fff; }
+  .pill:disabled { opacity: .55; cursor: not-allowed; }
+  .pill.small { padding: 5px 14px; font-size: .9rem; }
+  .pill.on { background: var(--accent); color: #fff; }
+
+  /* microphone level meter (24 little bars, like Discord) */
+  .meter { display: flex; gap: 2px; height: 14px; margin-top: 6px; }
+  .meter i { flex: 1; border-radius: 2px; background: var(--track); }
+  .meter i.on { background: var(--ok); }
+  .meter i.on.hot { background: #f59f00; }
+  .meter i.on.max { background: var(--accent); }
+
+  .status { min-height: 1.4em; font-size: .92rem; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .status.ok { color: var(--ok); font-weight: 600; }
+  .status.warn { color: var(--warn); font-weight: 600; }
+  .status.err { color: var(--accent); font-weight: 600; }
+
+  .banner { border: 1px solid #ffd8a8; background: #fff4e6; color: #5c3b00; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: .92rem; }
+  .banner.err { border-color: #ffc9c9; background: #fff5f5; color: #7d1a1a; }
+
+  /* camera preview: dark box when it is off, the picture when it is on */
+  .preview { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #1b1d21; border-radius: 12px; overflow: hidden;
+             display: flex; align-items: center; justify-content: center; margin: 8px 0 12px; }
+  .preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: #000; }
+  .preview .overlay { position: relative; z-index: 1; color: #c9ccd3; text-align: center; padding: 12px 18px; font-size: .95rem; }
+  .preview .overlay.err { color: #ffa8a8; }
+  .preview.live .overlay { display: none; }
+  .cam-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .on-indicator { color: var(--accent); font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+  .on-indicator .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 49, 49, .55); } 50% { box-shadow: 0 0 0 7px rgba(224, 49, 49, 0); } }
+  @media (prefers-reduced-motion: reduce) { .on-indicator .dot { animation: none; } }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+  <main id="root"></main>
+  <script src="app.js"></script>
+</body>
+</html>
