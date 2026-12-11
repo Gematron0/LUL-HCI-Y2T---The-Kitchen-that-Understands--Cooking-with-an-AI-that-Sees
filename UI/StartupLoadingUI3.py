@@ -215,7 +215,7 @@ def search_recipes(AllRecipes, RecipeKeys):
     if "camera_have" in st.session_state:
         st.session_state.have = st.session_state.pop("camera_have")
     scan_ingredients(AllRecipes)
-    with st.expander("Search recipes", expanded=bool(st.session_state.get("have") or st.session_state.get("avoid") or st.session_state.get("have2") )):
+    with st.expander("Search recipes", expanded=bool(st.session_state.get("have") or st.session_state.get("have2"))):
         query = st.text_input("Recipe name", placeholder="e.g. chicken")
         have = st.multiselect(
             "Ingredients I have",
