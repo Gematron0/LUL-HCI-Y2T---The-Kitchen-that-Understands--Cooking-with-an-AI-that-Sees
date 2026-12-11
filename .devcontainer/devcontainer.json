@@ -1,6 +1,9 @@
 {
     "name": "Python 3.14 - Streamlit + Ollama",
     "image": "mcr.microsoft.com/devcontainers/python:3.14-bookworm",
+    "runArgs": [
+        "--gpus=all"
+    ],
     "customizations": {
         "codespaces": {
             "openFiles": [
@@ -16,39 +19,21 @@
             ]
         }
     },
-    {
-        "name": "Python 3.14 - Streamlit + Ollama",
-        "image": "mcr.microsoft.com/devcontainers/python:3.14-bookworm",
-        "customizations": {
-            "codespaces": {
-                "openFiles": [
-                    "README.md",
-                    "main.py"
-                ]
-            },
-            "vscode": {
-                "settings": {},
-                "extensions": [
-                    "ms-python.python",
-                    "ms-python.vscode-pylance"
-                ]
-            }
+    "updateContentCommand": "echo 'Container dependencies will be handled during setup'",
+    "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0 zstd pciutils && make setup",
+    "postStartCommand": "make docker_all",
+    "forwardPorts": [
+        8501,
+        11434
+    ],
+    "portsAttributes": {
+        "8501": {
+            "label": "Streamlit Application",
+            "onAutoForward": "openPreview"
         },
-        "updateContentCommand": "echo 'Container dependencies will be handled during setup'",
-        "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0 zstd pciutils && make setup",
-        "postStartCommand": "make docker_all",
-        "forwardPorts": [
-            8501,
-            11434
-        ],
-        "portsAttributes": {
-            "8501": {
-                "label": "Streamlit Application",
-                "onAutoForward": "openPreview"
-            },
-            "11434": {
-                "label": "Ollama API",
-                "onAutoForward": "silent"
-            }
+        "11434": {
+            "label": "Ollama API",
+            "onAutoForward": "silent"
         }
     }
+}
