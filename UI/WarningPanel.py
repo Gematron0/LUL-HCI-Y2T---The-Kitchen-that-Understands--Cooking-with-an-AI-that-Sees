@@ -1,8 +1,3 @@
-# this file contains AI
-# shows the warnings of Tools/warningSystem.py (recipe, steps, allergies, timing) on top of the cooking screen.
-# it only reads what StartupLoadingUI2 already keeps in st.session_state
-
-# plugin imports
 import logging
 import os
 import tempfile

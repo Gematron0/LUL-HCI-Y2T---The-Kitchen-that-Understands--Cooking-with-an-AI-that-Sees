@@ -1,13 +1,3 @@
-# this file contains AI
-# the "User settings" page: microphone, speaker, volumes, voice commands and camera.
-# The browser part (device lists, level meter, test, camera picture) is UI/device_panel/, this file is the page around it.
-#
-#   UserSettings.page(Current=1, Total=3, OnBack=..., OnNext=..., OnSkip=...)    draws the page
-#   UserSettings.get_settings()                                                  what the rest of the app reads
-#   UserSettings.assistant_volume()                                              0..1, for the voice of the assistant
-# To look at the page alone: streamlit run UI/UserSettings.py
-
-# plugin imports
 import html
 import logging
 from pathlib import Path

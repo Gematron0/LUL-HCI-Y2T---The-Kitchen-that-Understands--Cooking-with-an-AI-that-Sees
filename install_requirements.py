@@ -1,13 +1,3 @@
-# this file contains AI
-# Installs requirements.txt on any computer.
-#
-# requirements.txt is a copy of the packages of a Linux machine with a GPU: the lines for nvidia-*, cuda-* and triton only
-# exist for Linux, so "pip install -r requirements.txt" stops with "no matching distribution" on Windows and macOS.
-# This script leaves those lines out when the computer is not Linux and installs the rest.
-#
-#   python install_requirements.py             installs everything that fits this computer
-#   python install_requirements.py --dry-run   only shows what it would install
-
 import re
 import subprocess
 import sys

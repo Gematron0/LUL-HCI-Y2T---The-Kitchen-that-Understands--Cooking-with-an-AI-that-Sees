@@ -1,10 +1,3 @@
-# this file contains AI
-# shows the recipes that Tools/searchRecipes.py found, the best match first
-#
-# DisplayRecipes(ids, AllRecipes) is the only function the app needs.
-# To try it alone: streamlit run UI/RecipeResults.py
-
-# plugin imports
 import html
 import logging
 import os

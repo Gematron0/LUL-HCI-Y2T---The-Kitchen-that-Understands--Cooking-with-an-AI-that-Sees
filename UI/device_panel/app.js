@@ -1,8 +1,3 @@
-// this file contains AI
-// Browser side of the "User settings" page (UI/UserSettings.py). Only the browser can see the microphones, speakers and
-// cameras, so this runs in a small iframe (a Streamlit component) and sends the chosen settings back to Python.
-//   mode "audio"  : microphone, speaker, volumes, voice commands, test button + level meter
-//   mode "camera" : camera list, preview box, on / off button
 (function () {
   "use strict";
 
