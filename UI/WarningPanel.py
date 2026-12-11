@@ -48,6 +48,11 @@ def Sync(Recipe, Current: int, Avoid: list) -> None:
         Warner.SetUserAllergens(Avoid)
         Warner.StartRecipe(Recipe)
 
+    Total = Recipe.GetTotalSteps()
+    if Total == 0:
+        return  # a recipe without steps: only the warnings of the recipe itself (allergies) are shown
+    Current = min(Current, Total - 1)
+
     if st.session_state.get("KitchenStepKey") != (RecipeKey, Current):
         st.session_state.KitchenStepKey = (RecipeKey, Current)
         st.session_state.pop("KitchenSpokenAt", None)

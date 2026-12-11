@@ -3,8 +3,19 @@
 import base64
 import random
 import time
+from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
+
+BackgroundImage = Path(__file__).resolve().parent / "StartupBackground.png"  # next to this file, so it also works when the app is started from another folder
+
+
+def run_html(code):
+    """Runs a piece of html/javascript in an invisible frame. st.iframe is the new way, components.html is removed from Streamlit after 2026-06-01."""
+    if hasattr(st, "iframe"):
+        st.iframe(code, width=1, height=1)
+    else:
+        components.html(code, height=0, width=0)
 
 
 def get_base64_image(image_path):
@@ -16,7 +27,7 @@ def start(app_ui):
     placeholder = app_ui.empty()
 
     # Encode the local PNG image once so all layers share the same data string
-    img_base64 = get_base64_image("UI/StartupBackground.png")
+    img_base64 = get_base64_image(BackgroundImage)
 
     with placeholder.container(height=600, border=False):
         # Keep Streamlit's content above all background layers (z-index: 1)
@@ -40,7 +51,7 @@ def start(app_ui):
         )
 
         # Inject multiple lazy/floaty image layers behind the text
-        components.html(
+        run_html(
             f"""
             <script>
             const parentDoc = window.parent.document;
@@ -120,9 +131,7 @@ def start(app_ui):
                 requestAnimationFrame(animate);
             }}
             </script>
-            """,
-            height=0,
-            width=0,
+            """
         )
 
         st.markdown("<div style='height: 80px;'></div>", unsafe_allow_html=True)
@@ -163,7 +172,7 @@ def start(app_ui):
 
 def stop(placeholder):
     # Remove the wrapper div to clean up all floating layers at once
-    components.html(
+    run_html(
         """
         <script>
         const group = window.parent.document.getElementById("custom-cursor-layer-group");
@@ -171,8 +180,6 @@ def stop(placeholder):
             group.remove();
         }
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
     placeholder.empty()

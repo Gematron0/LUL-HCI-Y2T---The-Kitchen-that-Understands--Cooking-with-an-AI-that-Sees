@@ -1,3 +1,6 @@
+import json
+
+
 def AddExtraIngredient():
     """
     Add one or more extra ingredients to the already made ingredient database.
@@ -13,41 +16,53 @@ def AddExtraIngredient():
         None
     """
 
-    with open(
-        "ingredients.json", "r"
-    ) as file:  # open json file that contains our Ingredients in read mode
-        Ingredients_known = json.load(file)
+    try:
+        with open(
+            "ingredients.json", "r"
+        ) as file:  # open json file that contains our Ingredients in read mode
+            Ingredients_known = json.load(file)
+    except FileNotFoundError:  # no database yet: start an empty one
+        Ingredients_known = {}
+    Ingredients_known.setdefault("product", {})
 
-    Ingredients_num = int(
-        input("How many ingredients do you want to add? ")
-    )  # get ingredients number
+    try:
+        Ingredients_num = int(
+            input("How many ingredients do you want to add? ")
+        )  # get ingredients number
+    except ValueError:
+        print("That is not a number")
+        return
+
     for i in range(
         Ingredients_num
-    ):  # just a loop to get Ingredient name and category (may change category part later)
-        Ingredient_name = input("Input ingredient name: ")
-        Ingredient_category = input("Input ingredient category: ")
+    ):  # a loop to get Ingredient name and category (may change category part later), every ingredient is checked and added
+        Ingredient_name = input("Input ingredient name: ").strip()
+        Ingredient_category = input("Input ingredient category: ").strip()
 
-    for products in Ingredients_known[
-        "product"
-    ].values():  # Product is the name of the list in json file that contains the dictionary ID of the Veggies and fruits
-        if (
-            products["name"].casefold() == Ingredient_name.casefold
-        ):  # compare values in json file and the one written in the dictionary if yes then go to print if no then add to list of ingredeints
+        if not Ingredient_name:
+            print("An ingredient needs a name")
+            continue
+
+        if any(
+            products["name"].casefold() == Ingredient_name.casefold()
+            for products in Ingredients_known["product"].values()
+        ):  # compare values in json file and the one written, if it is already there it is not added again
             print("Ingredient already exists")
-            break
+            continue
 
-    New_ID = str(
-        max(map(int, Ingredients_known["product"].keys()), default=0) + 1
-    )  # assigns new id to ingredients we don't know
+        New_ID = str(
+            max(map(int, Ingredients_known["product"].keys()), default=0) + 1
+        )  # assigns new id to ingredients we don't know
 
-    # Add the ingredient
-    Ingredients_known["product"][New_ID] = {
-        "name": Ingredient_name,
-        "category": Ingredient_category,
-    }
+        # Add the ingredient
+        Ingredients_known["product"][New_ID] = {
+            "name": Ingredient_name,
+            "category": Ingredient_category,
+        }
 
     with open("ingredients.json", "w") as file:
         json.dump(Ingredients_known, file, indent=2)  # add the ingredient in json file
 
 
-AddExtraIngredient()
+if __name__ == "__main__":  # it only runs when the file is started, not when it is imported
+    AddExtraIngredient()
