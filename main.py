@@ -58,6 +58,7 @@ def startup():
     LoadingUI_page.stop(placeholder)
     st.session_state.started = True
 
+
 def main():
     # Run startup only once per Streamlit session
     if "started" not in st.session_state:
@@ -74,9 +75,11 @@ def main():
     VDR.ActiveVoiceDetect_Start()
     VDR.PassiveVoiceDetect_Start()
 
+    VDR.SetCurrentImage("images.jpeg")
+    VDR._runLLM()
+
 
 if __name__ == "__main__":
-
     # Configure logging
     logging.basicConfig(
         level=logging.DEBUG,
