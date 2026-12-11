@@ -1,24 +1,3 @@
-# this file contains AI
-
-"""
-Warning system of the kitchen app, everything that warns the cook is in this file.
-
-What the cooking screen already uses:
-    Issues              the hazards the camera looks for, {name: (size, message)}
-    CheckForIssues(p)   [(name, size)] of the hazards in the picture at path p
-    GetWarningText(p)   the text for the "big" ones
-    IsDangerousStep(t)  True if a step has something hot or sharp in it (the warning sign next to a step)
-
-The rest works with the recipe and its steps:
-    WarningSystem       SetUserAllergens -> StartRecipe -> StartStep -> Update (every 1-2 seconds) -> RenderWarnings
-
-Update returns the warnings worst first. INFO is only shown on screen, WARNING and CRITICAL can be spoken,
-but only one warning per update has ShouldSpeak = True so we don't talk over the cook.
-
-No warning doesn't mean the food is safe. The allergen check only uses Allergen.json and a keyword list,
-and the camera part is a guess.
-"""
-
 import logging
 import re
 import threading
