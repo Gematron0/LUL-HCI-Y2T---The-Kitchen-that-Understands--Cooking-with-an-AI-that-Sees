@@ -14,7 +14,7 @@ import convertRecipesIntoClass
 _classifier = None
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def _get_classifier():
     """Lazy-loads the model once so it doesn't reload on every run()."""
     global _classifier
@@ -37,7 +37,7 @@ def set_intents(intents: list[str]):
 
 
 # running the model
-def run(sentence: str) -> str | None:
+def run(sentence: str) -> str:
     logging.info("started calculating what the person wants")
     startTime = time.time()
 
@@ -71,6 +71,9 @@ def infoExtraction(type, sentence: str):
 
         case None:
             return None
+
+        case "Needing help with the recepy":
+            return "Ask LLM"
 
         case "List of allergens":
 

@@ -232,6 +232,8 @@ yolov8x-worldv2.pt
 # audio
 *.mp3
 *.wav
+!Tools/VoiceModule/Detect_Start.mp3
+!Tools/VoiceModule/Detect_Exit.mp3
 
 # text to speech voices
 voices/

@@ -13,10 +13,9 @@ import Tools.ingredientScanner as ingredientScanner
 import Tools.downlodeSubPrograms as downlodeSubPrograms
 import Tools.getAllItems as getAllItems
 import Tools.speechToText as speechToText
-import Tools.VoiceModule.passiveVoiceDetection as passiveVoiceDetection
-import Tools.VoiceModule.activeVoiceDetection as activeVoiceDetection
 import Tools.textToSpeech as textToSpeech
-import Tools.VoiceModule.quickSearch as quickSearch
+
+import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
@@ -61,16 +60,15 @@ def startup():
 
 
 def main():
-    # Streamlit reruns this file on every click so only start up the first time.
+    # Run startup only once per Streamlit session
     if "started" not in st.session_state:
         startup()
 
-    # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
+    # Render the rest of the application.
     UI_page.main()
 
 
 if __name__ == "__main__":
-
     # Configure logging
     logging.basicConfig(
         level=logging.DEBUG,
