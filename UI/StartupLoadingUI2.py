@@ -12,7 +12,7 @@ import UI.RecipeResults as RecipeResults
 import threading
 import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
-
+import UI.UserSettings as UserSettings
 
 def add_css():
 
@@ -454,4 +454,6 @@ def main():
     add_css()
 
     if st.session_state.step == 1:
+        UserSettings.page(Current=1, Total=2)
+    elif st.session_state.step == 2:
         cookbook_page()
