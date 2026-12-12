@@ -99,6 +99,27 @@ def infoExtraction(type, sentence: str):
         case "Go back a step":
             return None
 
+        case "Go forward a step":
+            return None
+
+        case "Select a recipe":
+            recipes = convertRecipesIntoClass.get_recipes()
+            # first try to find a full recipe name inside the sentence
+            for recipe in recipes:
+                name = recipe.get_name().lower().strip()
+                pattern = rf"(?<!\w){re.escape(name)}(?!\w)"
+                if re.search(pattern, CleanSentence):
+                    return recipe.get_name()
+            # otherwise fall back to any word of a recipe name (e.g. "omelette")
+            words = set(CleanSentence.split())
+            for recipe in recipes:
+                name_words = set(
+                    re.sub(r"[^\w\s]", " ", recipe.get_name().lower()).split()
+                )
+                if name_words & words:
+                    return recipe.get_name()
+            return None
+
         case _:
 
             logging.warning(f"Unknown extraction type: {type}")
