@@ -16,6 +16,26 @@ from streamlit_webrtc import webrtc_streamer, WebRtcMode
 import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
 
+# voice commands are handled by the VoiceDetectionRunner (VDR).
+# this screen only tells it what to listen for and reacts to what it hears.
+try:
+    import Tools.VoiceModule.VoiceDetectionRunner as VDR
+
+    VOICE_AVAILABLE = True
+except Exception:  # if the voice stack is missing, the cooking screen still works
+    logging.exception("voice assistant could not be loaded")
+    VOICE_AVAILABLE = False
+
+# the spoken commands this screen understands
+# (labels must match the cases in quickSearch.infoExtraction)
+VOICE_INTENTS = [
+    "Go back a step",
+    "Go forward a step",
+    "List of allergens",
+    "Select a recipe",
+    "Needing help with the recepy",
+]
+
 
 def add_css():
 
@@ -450,6 +470,98 @@ def open_recipe(recipe_id):
     # runs when "Open this recipe" is pressed, before the page runs again
     st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name()
 
+
+@st.fragment(run_every=1)
+def voice_listener():
+    # checks once a second whether the voice system heard a command
+    if not VOICE_AVAILABLE:
+        return
+    heard = False
+    try:
+        while VDR.CheckOutputQue():
+            item = VDR.GetNextOutputQueElement()
+            if item is None:
+                break
+            st.session_state.setdefault("voice_queue", []).append(item)
+            heard = True
+    except Exception:
+        logging.exception("reading a voice command failed")
+    if heard:
+        st.rerun()
+
+
+def voice_panel():
+    # turns the microphone on and shows what the assistant last heard
+    if not VOICE_AVAILABLE:
+        return
+    with st.expander("🎙️ Voice assistant", expanded=False):
+        st.caption(
+            'Say the wake word, then a command: "go back a step", '
+            '"go forward a step", "I\'m allergic to ...", '
+            '"open the ... recipe", or ask for help.'
+        )
+        try:
+            VDR.SetInterests(VOICE_INTENTS)
+            VDR.RenderMicrophone()
+            VDR.PassiveVoiceDetect_Start()
+        except Exception:
+            logging.exception("the voice assistant could not start")
+            st.caption("Voice commands are not available right now.")
+            return
+        if st.session_state.get("voice_last"):
+            st.caption("Last command: " + st.session_state.voice_last)
+        if st.session_state.get("voice_help"):
+            st.info(st.session_state.voice_help)
+        voice_listener()
+
+
+def process_voice_commands(AllRecipes, RecipeKeys):
+    # applies the commands the listener collected, before any widgets are drawn
+    commands = st.session_state.pop("voice_queue", [])
+    if not commands:
+        return
+    names = list(RecipeKeys.keys())
+    allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
+    for intent, info in commands:
+        logging.info("voice command: %s -> %s", intent, info)
+        st.session_state.voice_last = intent
+
+        if intent == "Go back a step":
+            st.session_state.recipe_step = max(
+                0, st.session_state.get("recipe_step", 0) - 1
+            )
+
+        elif intent == "Go forward a step":
+            name = st.session_state.get("recipe") or (names[0] if names else None)
+            if name in RecipeKeys:
+                total = AllRecipes[RecipeKeys[name]].GetTotalSteps()
+                st.session_state.recipe_step = min(
+                    max(total - 1, 0), st.session_state.get("recipe_step", 0) + 1
+                )
+
+        elif intent == "List of allergens":
+            if info:
+                chosen = set(st.session_state.get("avoid", []))
+                for allergen in info:
+                    real = allergen_lookup.get(str(allergen).lower())
+                    if real:
+                        chosen.add(real)
+                st.session_state.avoid = sorted(chosen)
+
+        elif intent == "Select a recipe":
+            if info and info in RecipeKeys:
+                # applied later, once we know which recipes are in the list
+                st.session_state.recipe_choice_request = info
+
+        elif intent == "Needing help with the recepy":
+            if info:
+                st.session_state.voice_help = str(info)
+                try:
+                    textToSpeech.PlayAudio(textToSpeech.TextToSpeech(str(info)))
+                except Exception:
+                    logging.exception("could not read the help out loud")
+
+
 def cookbook_page():
     st.title("Your Cookbook")
     st.button("⚙ Settings", key="open-settings", on_click=open_settings)
@@ -462,6 +574,10 @@ def cookbook_page():
         st.info("No recipes are currently available.")
         return
 
+    # act on anything the user said out loud, then show the microphone
+    process_voice_commands(AllRecipes, RecipeKeys)
+    voice_panel()
+
     st.subheader("Your available recipes")
     options, matched = search_recipes(AllRecipes, RecipeKeys)
     if not options:
@@ -471,6 +587,14 @@ def cookbook_page():
     # a new search starts on the best match again
     if st.session_state.get("options_seen") != options:
         st.session_state.options_seen = options
+        st.session_state.recipe_choice = options[0]
+
+    # a spoken "open the ... recipe" wins, as long as that recipe is in the list
+    spoken_choice = st.session_state.pop("recipe_choice_request", None)
+    if spoken_choice in options:
+        st.session_state.recipe_choice = spoken_choice
+    # never let the dropdown hold a recipe that is not in the list (prevents a crash)
+    if st.session_state.get("recipe_choice") not in options:
         st.session_state.recipe_choice = options[0]
 
     # the recipes of the search, best match first
@@ -494,6 +618,13 @@ def cookbook_page():
     recipe = AllRecipes[RecipeKeys[selected_recipe]]
     total = recipe.GetTotalSteps()
     current = min(st.session_state.recipe_step, max(total - 1, 0))
+
+    # tell the voice assistant which recipe and step we are on, so spoken help is in context
+    if VOICE_AVAILABLE:
+        try:
+            VDR.setRecepeyAndStep(recipe.get_recipe_id(), current)
+        except Exception:
+            logging.exception("could not set the voice assistant recipe context")
 
     avoid = st.session_state.get("avoid", [])
     if avoid:
