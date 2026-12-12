@@ -29,7 +29,8 @@ def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
     AppUi = st.container()
 
-    placeholder, masterProgressBar, subProgressBar = LoadingUI_page.start(AppUi)
+    placeholder, masterProgressBar, subProgressBar = LoadingUI_page.start(
+        AppUi)
     StartTime = time.time()
 
     # check the files to see if they exist and if not, create them
@@ -71,12 +72,13 @@ def main():
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
     WarningTop = st.container()
 
-    UserSettings._Demo()
+    # UserSettings._Demo()
 
     # UI_page.main()
     # RecipeResults._Demo()
     # UserSettings._Demo()
-    WarningPanel.Run(WarningTop)
+    # WarningPanel.Run(WarningTop)
+    UI_page.main()
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
+import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
@@ -210,7 +211,8 @@ def scan_ingredients(AllRecipes):
                 options = getAllItems.getAllIngredient(AllRecipes)
                 path = save_photo(photo)
                 try:
-                    found = ingredientScanner.ImageToIngredientScanner(path, options)
+                    found = ingredientScanner.ImageToIngredientScanner(
+                        path, options)
                 except Exception:
                     logging.exception("scanning the ingredient photo failed")
                     found = None
@@ -226,7 +228,8 @@ def scan_ingredients(AllRecipes):
             elif st.session_state.get("have"):
                 st.success("I can see: " + ", ".join(st.session_state.have))
             else:
-                st.warning("I couldn't recognise any ingredients, try another photo.")
+                st.warning(
+                    "I couldn't recognise any ingredients, try another photo.")
 
 
 def check_for_danger():
@@ -240,7 +243,8 @@ def check_for_danger():
             with st.spinner("Checking..."):
                 path = save_photo(photo)
                 try:
-                    st.session_state.issues = warningSystem.CheckForIssues(path)
+                    st.session_state.issues = warningSystem.CheckForIssues(
+                        path)
                     st.session_state.check_failed = False
                 except Exception:
                     logging.exception("checking the photo for dangers failed")
@@ -255,7 +259,8 @@ def check_for_danger():
                 if size == "big"
             ]
             if big:
-                textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
+                textToSpeech.PlayAudio(
+                    textToSpeech.TextToSpeech(" ".join(big)))
         if photo:
             for issue, size in st.session_state.get("issues", []):
                 message = warningSystem.Issues[issue][1]
@@ -275,7 +280,8 @@ def search_recipes(AllRecipes, RecipeKeys):
         st.session_state.have = st.session_state.pop("camera_have")
     scan_ingredients(AllRecipes)
     with st.expander("Search recipes", expanded=bool(st.session_state.get("have"))):
-        query = st.text_input("Recipe name", placeholder="e.g. chicken", key="query")
+        query = st.text_input(
+            "Recipe name", placeholder="e.g. chicken", key="query")
         have = st.multiselect(
             "Ingredients I have",
             sorted(getAllItems.getAllIngredient(AllRecipes)),
@@ -392,7 +398,8 @@ def camera_panel(AllRecipes):
         mode=WebRtcMode.SENDRECV,
         video_frame_callback=on_frame,
         media_stream_constraints={"video": True, "audio": False},
-        rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+        rtc_configuration={"iceServers": [
+            {"urls": ["stun:stun.l.google.com:19302"]}]},
     )
 
     if live.state.playing:
@@ -405,7 +412,8 @@ def camera_panel(AllRecipes):
             if path:
                 options = getAllItems.getAllIngredient(AllRecipes)
                 try:
-                    found = ingredientScanner.ImageToIngredientScanner(path, options)
+                    found = ingredientScanner.ImageToIngredientScanner(
+                        path, options)
                 except Exception:
                     logging.exception("scanning the camera picture failed")
                     found = None
@@ -420,7 +428,8 @@ def camera_panel(AllRecipes):
     else:
         with camera["lock"]:
             camera["frame"] = None
-        st.caption("Camera off. Press START to let the assistant see your cooking.")
+        st.caption(
+            "Camera off. Press START to let the assistant see your cooking.")
 
 
 def steps_panel(recipe, current):
@@ -444,14 +453,17 @@ def steps_panel(recipe, current):
 def needed_now(recipe, current):
     if recipe.GetTotalSteps() == 0:
         return
-    text = str(get_step_text(recipe.Get_step(min(current, recipe.GetTotalSteps() - 1))))
+    text = str(get_step_text(recipe.Get_step(
+        min(current, recipe.GetTotalSteps() - 1))))
     ingredients = re.findall(r"\[([^,\]]+),", text)
-    equipment = [e for e in recipe.get_Equipment() if e.lower() in text.lower()]
+    equipment = [e for e in recipe.get_Equipment() if e.lower()
+                 in text.lower()]
 
     st.markdown("**NEEDED NOW**")
     st.caption("Ingredients: " + (", ".join(ingredients) or "nothing new"))
     if equipment:
         st.caption("Equipment: " + ", ".join(equipment))
+
 
 def open_settings():
     # back to the settings page (microphone, speaker, camera)
@@ -468,7 +480,8 @@ def show_load_errors():
 
 def open_recipe(recipe_id):
     # runs when "Open this recipe" is pressed, before the page runs again
-    st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name()
+    st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name(
+    )
 
 
 @st.fragment(run_every=1)
@@ -501,7 +514,8 @@ def voice_panel():
                 VDR.PassiveVoiceDetect_End()
             except Exception:
                 logging.exception("could not stop the voice assistant")
-            st.caption("Voice commands are off. Turn them on in ⚙ Settings (Microphone → Enable voice commands).")
+            st.caption(
+                "Voice commands are off. Turn them on in ⚙ Settings (Microphone → Enable voice commands).")
             return
         st.caption(
             'Say the wake word, then a command: "go back a step", '
@@ -529,7 +543,8 @@ def process_voice_commands(AllRecipes, RecipeKeys):
     if not commands:
         return
     names = list(RecipeKeys.keys())
-    allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
+    allergen_lookup = {
+        a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
     for intent, info in commands:
         logging.info("voice command: %s -> %s", intent, info)
         st.session_state.voice_last = intent
@@ -540,7 +555,8 @@ def process_voice_commands(AllRecipes, RecipeKeys):
             )
 
         elif intent == "Go forward a step":
-            name = st.session_state.get("recipe") or (names[0] if names else None)
+            name = st.session_state.get("recipe") or (
+                names[0] if names else None)
             if name in RecipeKeys:
                 total = AllRecipes[RecipeKeys[name]].GetTotalSteps()
                 st.session_state.recipe_step = min(
@@ -565,7 +581,8 @@ def process_voice_commands(AllRecipes, RecipeKeys):
             if info:
                 st.session_state.voice_help = str(info)
                 try:
-                    textToSpeech.PlayAudio(textToSpeech.TextToSpeech(str(info)))
+                    textToSpeech.PlayAudio(
+                        textToSpeech.TextToSpeech(str(info)))
                 except Exception:
                     logging.exception("could not read the help out loud")
 
@@ -591,7 +608,7 @@ def cookbook_page():
     if not options:
         st.warning("No recipes match your search.")
         return
-    
+
     # a new search starts on the best match again
     if st.session_state.get("options_seen") != options:
         st.session_state.options_seen = options
@@ -608,9 +625,11 @@ def cookbook_page():
     # the recipes of the search, best match first
     if st.session_state.get("query") or st.session_state.get("have") or st.session_state.get("avoid"):
         st.subheader("Search results")
-        searched = st.session_state.get("query") or st.session_state.get("have")
+        searched = st.session_state.get(
+            "query") or st.session_state.get("have")
         if searched and not matched:
-            st.info("No recipe matches your search. These are all the recipes you can cook:")
+            st.info(
+                "No recipe matches your search. These are all the recipes you can cook:")
         shown = matched if matched else options
         # only a real search has a "best match"; nothing found, or only allergies picked, is just a list
         RecipeResults.DisplayRecipes(
@@ -618,7 +637,8 @@ def cookbook_page():
         )
         st.divider()
 
-    selected_recipe = st.selectbox("Choose a recipe:", options, key="recipe_choice")
+    selected_recipe = st.selectbox(
+        "Choose a recipe:", options, key="recipe_choice")
 
     if st.session_state.get("recipe") != selected_recipe:
         st.session_state.recipe = selected_recipe
@@ -632,7 +652,8 @@ def cookbook_page():
         try:
             VDR.setRecepeyAndStep(recipe.get_recipe_id(), current)
         except Exception:
-            logging.exception("could not set the voice assistant recipe context")
+            logging.exception(
+                "could not set the voice assistant recipe context")
 
     avoid = st.session_state.get("avoid", [])
     if avoid:
@@ -654,7 +675,8 @@ def cookbook_page():
     if c1.button("🔊 Read current step aloud", disabled=total == 0):
         say = clean_text(get_step_text(recipe.Get_step(current)))
         textToSpeech.PlayAudio(textToSpeech.TextToSpeech(say))
-    minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
+    minutes = c2.number_input("Minutes", 1, 180, 5,
+                              label_visibility="collapsed")
     if c3.button("⏱ Start timer"):
         timers.create_timer(minutes, "minutes", f"Step {current + 1}")
     show_timers()
