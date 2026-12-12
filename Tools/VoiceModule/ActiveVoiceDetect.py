@@ -28,8 +28,12 @@ FRAME_SIZE = 320                 # 20 ms
 SILENCE_LIMIT = 50               # 1 second
 MAX_RECORDING_TIME = 10.0        # 10 seconds
 
+RECORDINGCALLOUT = False
+
 
 def save_recording(audio):
+    global RECORDINGCALLOUT
+    RECORDINGCALLOUT = True
     """Save 16 kHz mono audio as a WAV file."""
 
     if audio is None or audio.size == 0:
@@ -49,13 +53,19 @@ def save_recording(audio):
                 audio.astype(np.int16, copy=False).tobytes()
             )
 
+        RECORDINGCALLOUT = False
         logging.info("Recording saved: %s", path)
         return path
 
     except Exception:
         logging.exception("Failed to save recording")
+        RECORDINGCALLOUT = False
         return None
 
+
+def getRecordingCallout() -> bool:
+    global RECORDINGCALLOUT
+    return RECORDINGCALLOUT
 
 
 def _save_manual_recording(chunks):

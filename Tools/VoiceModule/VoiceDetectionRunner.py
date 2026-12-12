@@ -27,6 +27,10 @@ def ActiveVoiceDetect_Start():
     AVD.ActiveVoiceDetect_Start()
 
 
+def getActiveVoiceDetectCallout() -> bool:
+    return AVD.getRecordingCallout()
+
+
 RESULTSRETURN = queue.Queue()
 
 
