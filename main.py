@@ -21,6 +21,8 @@ import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
 import UI.WarningPanel as WarningPanel
 import UI.RecipeResults as RecipeResults
+import UI.UserSettings as UserSettings
+import UI.WarningPanel as WarningPanel
 
 
 def startup():
@@ -71,8 +73,9 @@ def main():
     WarningTop = st.container()
 
     # UI_page.main()
-    RecipeResults._Demo()
-    # WarningPanel.Run(WarningTop)
+    # RecipeResults._Demo()
+    # UserSettings._Demo()
+    WarningPanel.Run(WarningTop)
 
 
 if __name__ == "__main__":
