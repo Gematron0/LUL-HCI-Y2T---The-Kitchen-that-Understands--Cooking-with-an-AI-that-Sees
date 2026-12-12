@@ -8,6 +8,7 @@ import streamlit as st
 import Tools.textToSpeech as textToSpeech
 import Tools.timers as timers
 import Tools.warningSystem as warningSystem
+import UI.UserSettings as UserSettings
 
 SPEECH_SECONDS = 8  # how long the sound stays on screen after a warning is spoken
 # own file in the temp folder, so it doesn't mix with the other voice features and nothing ends up in the repo
@@ -61,6 +62,7 @@ def Sync(Recipe, Current: int, Avoid: list) -> None:
 def Speak(Text: str) -> None:
     try:
         textToSpeech.TextToSpeech(Text, SPEECH_FILE)
+        UserSettings.apply_volume(SPEECH_FILE)  # as loud as the user set it in the settings
         st.session_state.KitchenSpokenAt = time.time()
     except Exception as Error:
         logging.warning(f"Text to speech failed, showing a message instead: {Error}")

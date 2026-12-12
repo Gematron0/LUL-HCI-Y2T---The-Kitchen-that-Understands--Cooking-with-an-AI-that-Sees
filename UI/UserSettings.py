@@ -1,7 +1,9 @@
 import html
 import logging
+import wave
 from pathlib import Path
 
+import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -74,6 +76,44 @@ def assistant_volume() -> float:
     """How loud the voice of the assistant should be, 0..1 (speaker volume x assistant volume)."""
     Values = get_settings()
     return (Values["speaker_volume"] / 100) * (Values["assistant_volume"] / 100)
+
+
+def voice_commands_on() -> bool:
+    """True when the user switched "Enable voice commands" on in the settings (off until they do)."""
+    return get_settings()["voice_commands"] is True
+
+
+def apply_volume(AudioPath: str, Volume=None) -> None:
+    """
+    Makes a spoken sentence (a 16 bit wav file, like the ones textToSpeech writes) as loud as the user wants.
+    Call it after TextToSpeech and before PlayAudio. The file is changed in place; a problem with the file is only logged.
+
+    Parameters:
+    AudioPath (str): the wav file
+    Volume (float): 0..1, not given = assistant_volume()
+    """
+    Volume = assistant_volume() if Volume is None else Volume
+    if not isinstance(Volume, (int, float)) or isinstance(Volume, bool) or Volume != Volume:
+        logging.warning(f"apply_volume: the volume must be a number, got {Volume!r}")
+        return
+    Volume = min(1.0, max(0.0, float(Volume)))
+    if Volume >= 1.0:
+        return  # nothing to change
+
+    try:
+        with wave.open(AudioPath, "rb") as Source:
+            Params = Source.getparams()
+            Frames = Source.readframes(Params.nframes)
+        if Params.sampwidth != 2 or Params.comptype != "NONE":
+            logging.warning("apply_volume: only 16 bit wav files are supported, the file was left as it is")
+            return
+        Samples = np.frombuffer(Frames, dtype="<i2").astype(np.float32) * Volume
+        Quieter = np.rint(Samples).astype("<i2").tobytes()
+        with wave.open(AudioPath, "wb") as Target:
+            Target.setparams(Params)
+            Target.writeframes(Quieter)
+    except (OSError, EOFError, wave.Error, ValueError) as Error:
+        logging.warning(f"apply_volume: could not change the volume of {AudioPath}: {Error}")
 
 
 def _Devices(Raw, Kinds) -> dict:
