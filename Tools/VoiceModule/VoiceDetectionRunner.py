@@ -45,10 +45,15 @@ def ProcessAudio():
 
     extracted_info = quickSearch.infoExtraction(expected_want, sentence)
 
-    if extracted_info != "Ask LLM":
+    logging.info(f"info: {extracted_info}")
+
+    if extracted_info is not "Ask LLM" or extracted_info is None:
+        logging.debug("Returniong to main")
         returned_value = [expected_want, extracted_info]
         RESULTSRETURN.put(returned_value)
+        return
 
+    logging.debug("asking LLM")
     image_text = LLM.runImageDescriber(image_path=None, help_needs=sentence)
     logging.info(f"image text: {image_text}")
     return_text = LLM.runLLM(sentence, image_text, expected_want)
@@ -56,6 +61,7 @@ def ProcessAudio():
 
     returned_value = [expected_want, return_text]
     RESULTSRETURN.put(returned_value)
+    return
 
 
 def SetInterests(intents: list):

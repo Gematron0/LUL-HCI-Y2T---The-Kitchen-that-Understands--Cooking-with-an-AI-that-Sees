@@ -76,17 +76,13 @@ def infoExtraction(type, sentence: str):
             return "Ask LLM"
 
         case "List of allergens":
-
             FoundItems = set()
-
             allergens = getAllItems.getAllAllergen(
                 convertRecipesIntoClass.get_recipes()
             )
 
             for item in allergens:
-
                 item = item.lower().strip()
-
                 # Match complete words, including multi-word allergens.
                 pattern = rf"(?<!\w){re.escape(item)}(?!\w)"
 
@@ -98,11 +94,9 @@ def infoExtraction(type, sentence: str):
                     FoundItems.add(item)
 
             logging.info(f"Found allergens: {FoundItems}")
-
             return FoundItems
 
         case "Go back a step":
-
             return None
 
         case _:

@@ -20,13 +20,15 @@ import Tools.VoiceModule.VoiceDetectionRunner as VDR
 import UI.StartupLoadingUI as LoadingUI_page
 import UI.StartupLoadingUI2 as UI_page
 import UI.WarningPanel as WarningPanel
+import UI.RecipeResults as RecipeResults
 
 
 def startup():
     logging.debug(f"Program started! [PID: {os.getpid()}]")
     AppUi = st.container()
 
-    placeholder, masterProgressBar, subProgressBar = LoadingUI_page.start(AppUi)
+    placeholder, masterProgressBar, subProgressBar = LoadingUI_page.start(
+        AppUi)
     StartTime = time.time()
 
     # check the files to see if they exist and if not, create them
@@ -68,8 +70,34 @@ def main():
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
     WarningTop = st.container()
 
-    UI_page.main()
-    WarningPanel.Run(WarningTop)
+    VDR.RenderMicrophone()
+
+    # UI_page.main()
+    RecipeResults._Demo()
+    # WarningPanel.Run(WarningTop)
+
+    VDR.PassiveVoiceDetect_Start()
+    VDR.setRecepeyAndStep(1, 1)
+
+    VDR.SetInterests(["Needing help with the recepy",
+                     "List of allergens", "Go back a step"])
+
+    while True:
+        result = VDR.GetNextOutputQueElement()
+        time.sleep(5)
+        if result is not None:
+            intent, responce = result
+
+            if intent == "Needing help with the recepy":
+                textToSpeech.TextToSpeech(responce)
+                textToSpeech.PlayAudio()
+            elif intent == "List of allergens":
+                logging.info(
+                    f"hear is the list of allergens the person has: {result}")
+            elif intent == "Go back a step":
+                logging.warning("perosnw ants to go back a step")
+                # i dont know some function in the UI that goes back a single step
+                continue
 
 
 if __name__ == "__main__":
