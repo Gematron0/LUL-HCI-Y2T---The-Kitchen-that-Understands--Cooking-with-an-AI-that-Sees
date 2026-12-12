@@ -495,6 +495,14 @@ def voice_panel():
     if not VOICE_AVAILABLE:
         return
     with st.expander("🎙️ Voice assistant", expanded=False):
+        # the switch "Enable voice commands" of the User settings page decides: off = the wake word is not listened for
+        if not UserSettings.voice_commands_on():
+            try:
+                VDR.PassiveVoiceDetect_End()
+            except Exception:
+                logging.exception("could not stop the voice assistant")
+            st.caption("Voice commands are off. Turn them on in ⚙ Settings (Microphone → Enable voice commands).")
+            return
         st.caption(
             'Say the wake word, then a command: "go back a step", '
             '"go forward a step", "I\'m allergic to ...", '
