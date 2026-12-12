@@ -670,9 +670,8 @@ def cookbook_page():
         st.rerun()
 
 
-# ---------------------------------------------------------------------------
+
 # Page 0: ingredients, allergens and kitchen equipment
-# ---------------------------------------------------------------------------
 
 ALLERGEN_INFO = {
     "egg": "Eggs and mayonnaise",
