@@ -32,6 +32,8 @@ VOICE_INTENTS = [
     "Go back a step",
     "Go forward a step",
     "List of allergens",
+    "List of kitchen equipment",
+    "Listof ingredients",
     "Select a recipe",
     "Needing help with the recepy",
 ]
@@ -753,7 +755,7 @@ def requirements_page():
     ingredients, allergens, equipment = recipe_options()
 
     # act on anything the user said out loud, then show the microphone
-    process_voice_commands_requirements(allergens)
+    process_voice_commands_requirements(ingredients, allergens, equipment)
     voice_panel()
 
     st.write(
