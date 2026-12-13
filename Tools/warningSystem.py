@@ -208,6 +208,22 @@ def LeadingWaitDuration(StepText: str) -> Optional[tuple]:
     return ParseStepDuration(StepText[Match.end():].split(",")[0])
 
 
+def StepTimerDuration(StepText: str, NextStepText: Optional[str] = None) -> Optional[tuple]:
+    """
+    (min, max) seconds of the timer that starts in this step, or None.
+    The time written in the step itself, or else the "After 10 minutes, ..." that opens the next step.
+    A step that opens with "After 10 minutes, ..." has no timer of its own: its wait started in the step before.
+    """
+    if not isinstance(StepText, str):
+        raise ValueError("StepText must be an str.")
+    if LeadingWaitDuration(StepText) is not None:
+        return ParseStepDuration(StepText.split(",", 1)[1]) if "," in StepText else None
+    Found = ParseStepDuration(StepText)
+    if Found is None and NextStepText:
+        Found = LeadingWaitDuration(NextStepText)
+    return Found
+
+
 def StepUsesHeat(StepText: str) -> bool:
     """True if the step has something on the stove or in the oven."""
     return _HEAT_RE.search(StepText) is not None
@@ -556,12 +572,7 @@ class WarningSystem:
 
         self._StepStart = time.time() if Now is None else Now
         self._StepLabel = StepLabel or "this step"
-        if LeadingWaitDuration(StepText) is not None:
-            self._Duration = ParseStepDuration(StepText.split(",", 1)[1]) if "," in StepText else None
-        else:
-            self._Duration = ParseStepDuration(StepText)
-            if self._Duration is None and NextStepText:
-                self._Duration = LeadingWaitDuration(NextStepText)
+        self._Duration = StepTimerDuration(StepText, NextStepText)
         self._UsesHeat = StepUsesHeat(StepText) if UsesHeat is None else UsesHeat
         self._FiredTimers = set()
         self._BaselineDark = None
