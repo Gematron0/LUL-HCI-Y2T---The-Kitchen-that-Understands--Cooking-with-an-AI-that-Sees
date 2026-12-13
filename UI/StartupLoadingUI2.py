@@ -2,6 +2,7 @@ import logging
 import streamlit as st
 import os
 import re
+import shutil
 import tempfile
 import Tools.searchRecipes as searchRecipes
 import Tools.getAllItems as getAllItems
@@ -364,6 +365,18 @@ def watch_camera():
     path = latest_frame_path()
     if path is None:
         return
+
+    # hand the latest camera photo to the voice assistant. it is saved to a
+    # fixed path so VDR can read it later when the user asks for help, and
+    # overwritten every few seconds so the assistant always sees the current pan.
+    if VOICE_AVAILABLE:
+        try:
+            vdr_path = os.path.join(tempfile.gettempdir(), "vdr_current.jpg")
+            shutil.copyfile(path, vdr_path)
+            VDR.SetCurrentImage(vdr_path)
+        except Exception:
+            logging.exception("could not give the camera photo to the voice assistant")
+
     try:
         issues = warningSystem.CheckForIssues(path)
     except Exception:
@@ -428,8 +441,30 @@ def camera_panel(AllRecipes):
     else:
         with camera["lock"]:
             camera["frame"] = None
+        # the assistant should not answer from an old photo once the camera is off
+        if VOICE_AVAILABLE:
+            try:
+                VDR.clearCurrentImage()
+            except Exception:
+                logging.exception("could not clear the voice assistant image")
         st.caption(
             "Camera off. Press START to let the assistant see your cooking.")
+
+
+def show_step_image(step):
+    # show the picture for this step, if the recipe has one on disk
+    getter = getattr(step, "getImagePath", None)
+    if getter is None:
+        return
+    try:
+        path = getter() or ""
+    except Exception:
+        path = ""
+    if path and os.path.exists(path):
+        try:
+            st.image(path, use_container_width=True)
+        except Exception:
+            logging.exception("could not show the step image")
 
 
 def steps_panel(recipe, current):
@@ -446,6 +481,7 @@ def steps_panel(recipe, current):
         warning = " ⚠️" if is_dangerous(text) else ""
         if i == current:
             st.info(f"**Step {i + 1}{warning}**  \n**{clean_text(text)}**")
+            show_step_image(recipe.Get_step(i))
         else:
             st.caption(f"Step {i + 1}{warning}: {clean_text(text)}")
 
