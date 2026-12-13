@@ -13,6 +13,9 @@ This application functions:
 3) Finger out when the cooking companion should say something that will help or hinder you while cooking.
 4) An app (probably cross platform) or webpage.
 
+## To test code without downloading
+there is a website, check it out: [Click Hear](https://cookbook-ing.streamlit.app/)
+
 ## To launch code (NEW METHOD)
 (note: for lancaster univercity leipzig students, the lab mecheans come preinstalled with docker and VSCODE, skip step 1 and 2)
 1) Install docker [Downlode link](https://www.docker.com/products/docker-desktop/) | [instalation guide](https://docs.docker.com/desktop/setup/install/windows-install/), if you have an NVIDIA GPU it is also recomended to install the Docker NVIDIA Container Toolkit [Install instructions](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
