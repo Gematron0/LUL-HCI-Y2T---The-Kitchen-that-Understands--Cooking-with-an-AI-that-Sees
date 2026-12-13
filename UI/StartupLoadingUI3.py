@@ -41,9 +41,7 @@ VOICE_INTENTS = [
     "Go forward a step",
     "List of allergens",
     "List of kitchen equipment",
-    "List of ingredients",
-    "Select a recipe",
-    "Needing help with the recepy",
+    "List of ingredients"
 ]
 
 
@@ -218,7 +216,8 @@ def scan_ingredients(AllRecipes):
                 options = getAllItems.getAllIngredient(AllRecipes)
                 path = save_photo(photo)
                 try:
-                    found = ingredientScanner.ImageToIngredientScanner(path, options)
+                    found = ingredientScanner.ImageToIngredientScanner(
+                        path, options)
                 except Exception:
                     logging.exception("scanning the ingredient photo failed")
                     found = None
@@ -234,7 +233,8 @@ def scan_ingredients(AllRecipes):
             elif st.session_state.get("have"):
                 st.success("I can see: " + ", ".join(st.session_state.have))
             else:
-                st.warning("I couldn't recognise any ingredients, try another photo.")
+                st.warning(
+                    "I couldn't recognise any ingredients, try another photo.")
 
 
 def check_for_danger():
@@ -248,7 +248,8 @@ def check_for_danger():
             with st.spinner("Checking..."):
                 path = save_photo(photo)
                 try:
-                    st.session_state.issues = warningSystem.CheckForIssues(path)
+                    st.session_state.issues = warningSystem.CheckForIssues(
+                        path)
                     st.session_state.check_failed = False
                 except Exception:
                     logging.exception("checking the photo for dangers failed")
@@ -284,9 +285,11 @@ def search_recipes(AllRecipes, RecipeKeys):
     scan_ingredients(AllRecipes)
     with st.expander(
         "Search recipes",
-        expanded=bool(st.session_state.get("have") or st.session_state.get("have2")),
+        expanded=bool(st.session_state.get("have")
+                      or st.session_state.get("have2")),
     ):
-        query = st.text_input("Recipe name", placeholder="e.g. chicken", key="query")
+        query = st.text_input(
+            "Recipe name", placeholder="e.g. chicken", key="query")
         have = st.multiselect(
             "Ingredients I have",
             sorted(getAllItems.getAllIngredient(AllRecipes)),
@@ -377,14 +380,14 @@ def watch_camera():
     if path is None:
         return
 
-
     if VOICE_AVAILABLE:
         try:
             vdr_path = os.path.join(tempfile.gettempdir(), "vdr_current.jpg")
             shutil.copyfile(path, vdr_path)
             VDR.SetCurrentImage(vdr_path)
         except Exception:
-            logging.exception("could not give the camera photo to the voice assistant")
+            logging.exception(
+                "could not give the camera photo to the voice assistant")
 
     try:
         issues = warningSystem.CheckForIssues(path)
@@ -419,8 +422,10 @@ def camera_panel(AllRecipes):
         key="live-camera",
         mode=WebRtcMode.SENDRECV,
         video_frame_callback=on_frame,
-        media_stream_constraints={"video": UserSettings.camera_constraint(), "audio": False},
-        rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+        media_stream_constraints={
+            "video": UserSettings.camera_constraint(), "audio": False},
+        rtc_configuration={"iceServers": [
+            {"urls": ["stun:stun.l.google.com:19302"]}]},
     )
 
     if live.state.playing:
@@ -433,7 +438,8 @@ def camera_panel(AllRecipes):
             if path:
                 options = getAllItems.getAllIngredient(AllRecipes)
                 try:
-                    found = ingredientScanner.ImageToIngredientScanner(path, options)
+                    found = ingredientScanner.ImageToIngredientScanner(
+                        path, options)
                 except Exception:
                     logging.exception("scanning the camera picture failed")
                     found = None
@@ -448,7 +454,8 @@ def camera_panel(AllRecipes):
     else:
         with camera["lock"]:
             camera["frame"] = None
-        st.caption("Camera off. Press START to let the assistant see your cooking.")
+        st.caption(
+            "Camera off. Press START to let the assistant see your cooking.")
 
 
 def steps_panel(recipe, current):
@@ -472,9 +479,11 @@ def steps_panel(recipe, current):
 def needed_now(recipe, current):
     if recipe.GetTotalSteps() == 0:
         return
-    text = str(get_step_text(recipe.Get_step(min(current, recipe.GetTotalSteps() - 1))))
+    text = str(get_step_text(recipe.Get_step(
+        min(current, recipe.GetTotalSteps() - 1))))
     ingredients = re.findall(r"\[([^,\]]+),", text)
-    equipment = [e for e in recipe.get_Equipment() if e.lower() in text.lower()]
+    equipment = [e for e in recipe.get_Equipment() if e.lower()
+                 in text.lower()]
 
     st.markdown("**NEEDED NOW**")
     st.caption("Ingredients: " + (", ".join(ingredients) or "nothing new"))
@@ -495,7 +504,8 @@ def show_load_errors():
 
 
 def open_recipe(recipe_id):
-    st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name()
+    st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name(
+    )
 
 
 @st.fragment(run_every=1)
@@ -557,7 +567,8 @@ def process_voice_commands(AllRecipes, RecipeKeys):
     if not commands:
         return
     names = list(RecipeKeys.keys())
-    allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
+    allergen_lookup = {
+        a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
     for intent, info in commands:
         logging.info("voice command: %s -> %s", intent, info)
         st.session_state.voice_last = intent
@@ -568,7 +579,8 @@ def process_voice_commands(AllRecipes, RecipeKeys):
             )
 
         elif intent == "Go forward a step":
-            name = st.session_state.get("recipe") or (names[0] if names else None)
+            name = st.session_state.get("recipe") or (
+                names[0] if names else None)
             if name in RecipeKeys:
                 total = AllRecipes[RecipeKeys[name]].GetTotalSteps()
                 st.session_state.recipe_step = min(
@@ -657,7 +669,8 @@ def cookbook_page():
         )
         st.divider()
 
-    selected_recipe = st.selectbox("Choose a recipe:", options, key="recipe_choice")
+    selected_recipe = st.selectbox(
+        "Choose a recipe:", options, key="recipe_choice")
 
     if st.session_state.get("recipe") != selected_recipe:
         st.session_state.recipe = selected_recipe
@@ -671,7 +684,8 @@ def cookbook_page():
         try:
             VDR.setRecepeyAndStep(recipe.get_recipe_id(), current)
         except Exception:
-            logging.exception("could not set the voice assistant recipe context")
+            logging.exception(
+                "could not set the voice assistant recipe context")
 
     avoid = st.session_state.get("avoid", [])
     if avoid:
@@ -693,7 +707,8 @@ def cookbook_page():
     if c1.button("🔊 Read current step aloud", disabled=total == 0):
         say = clean_text(get_step_text(recipe.Get_step(current)))
         speak(say)
-    minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
+    minutes = c2.number_input("Minutes", 1, 180, 5,
+                              label_visibility="collapsed")
     if c3.button("⏱ Start timer"):
         timers.create_timer(minutes, "minutes", f"Step {current + 1}")
     show_timers()
@@ -763,7 +778,8 @@ def process_voice_commands_requirements(ingredients, allergens, equipment):
     allergen_lookup = {a.strip().lower(): a for a in allergens}
     equipment_lookup = {e.strip().lower(): e for e in equipment}
     for intent, info in commands:
-        logging.info("voice command (requirements page): %s -> %s", intent, info)
+        logging.info(
+            "voice command (requirements page): %s -> %s", intent, info)
         st.session_state.voice_last = intent
 
         if intent == "List of ingredients" and info:
