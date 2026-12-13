@@ -85,7 +85,8 @@ def add_css():
         }
     }
     .st-key-back-button,
-    .st-key-next-button {
+    .st-key-next-button,
+    .st-key-skip-button {
         width: fit-content;
         margin: 0 auto;
     }
@@ -117,6 +118,20 @@ def add_css():
 
     .st-key-next-button button:hover {
         background-color: blue;
+        color: white;
+    }
+    .st-key-skip-button button {
+        background-color: white;
+        color: purple;
+        border: 1px solid purple;
+        border-radius: 999px;
+        min-width: 120px;
+        padding: 10px 40px;
+        transition: background-color 1s, color 1s;
+    }
+
+    .st-key-skip-button button:hover {
+        background-color: purple;
         color: white;
     }
 
@@ -896,7 +911,7 @@ def requirements_page():
         st.session_state.step=-1
         st.rerun()
 
-    if skip.button("Skip", key="back-button", type="tertiary"):
+    if skip.button("Skip", key="skip-button", type="tertiary"):
         st.session_state.avoid = []
         st.session_state.have = []
         st.session_state.have2 = []
