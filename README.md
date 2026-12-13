@@ -17,7 +17,7 @@ This application functions:
 there is a website, check it out: [Click Hear](https://cookbook-ing.streamlit.app/)
 
 ## To launch code (NEW METHOD)
-(note: for lancaster univercity leipzig students, the lab mecheans come preinstalled with docker and VSCODE, skip step 1 and 2)
+(note: for lancaster university leipzig students, the lab mecheans come preinstalled with docker and VSCODE, skip step 1 and 2)
 1) Install docker [Downlode link](https://www.docker.com/products/docker-desktop/) | [instalation guide](https://docs.docker.com/desktop/setup/install/windows-install/), if you have an NVIDIA GPU it is also recomended to install the Docker NVIDIA Container Toolkit [Install instructions](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
 2) it is recomended to use VSCode becuase of the docker extention that exsists, else any commands you see form this point need to be manualy translated [Downlode Link](https://code.visualstudio.com/download)
 3) once lanched vscode inside of the reposotory (if you are using a termnal it will be ```code .``` ) go to extentions on the sidebar and install the Devcontainer extention [Marketplace Link](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
