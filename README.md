@@ -25,8 +25,9 @@ This application functions:
     ],
 ``` 
 5) in VSCode, open the Command Palette (```crt+shift+p by defalt```) and run the (```>Dev Containers: Reopen in Container```), note that instalation will take around 10 miniuts with all the packages
-6) when the streamlit promp comes up asking for an email, simplay press ```enter``` without inputing anything
-7) congrads, it workes (homefully), if you ever close the applecation, open the termnal and run the command ```make all```
+6) open a termanl and run ```make all```
+7) when the streamlit promp comes up asking for an email, simplay press ```enter``` without inputing anything
+8) congrads, it workes (homefully), if you ever close the applecation, open the termnal and run the command ```make all```
 
 ## to launch code (OLD METHOD)
 there are 2 diffrent ways
