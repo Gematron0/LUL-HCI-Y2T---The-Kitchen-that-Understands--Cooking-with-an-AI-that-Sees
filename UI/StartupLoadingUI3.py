@@ -529,7 +529,7 @@ def process_voice_commands(AllRecipes, RecipeKeys):
     names = list(RecipeKeys.keys())
     allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
     for intent, info in commands:
-        logging.info("voice command: %s -> %s", intent, info)
+        logging.info("voice command: ", intent, info)
         st.session_state.voice_last = intent
 
         if intent == "Go back a step":
