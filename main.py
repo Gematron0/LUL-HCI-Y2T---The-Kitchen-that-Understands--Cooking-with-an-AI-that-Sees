@@ -23,6 +23,7 @@ import UI.WarningPanel as WarningPanel
 import UI.RecipeResults as RecipeResults
 import UI.UserSettings as UserSettings
 import UI.WarningPanel as WarningPanel
+import UI.ShowRecepy as ShowRecepy
 
 
 def startup():
@@ -70,11 +71,12 @@ def main():
         startup()
 
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
-    WarningTop = st.container()
+    # WarningTop = st.container()
 
     # UserSettings._Demo()
 
     UI_page.main()
+    # ShowRecepy.DisplayUI(0)
     # RecipeResults._Demo()
     # UserSettings._Demo()
     # WarningPanel.Run(WarningTop)

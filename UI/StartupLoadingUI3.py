@@ -18,6 +18,7 @@ from streamlit_webrtc import webrtc_streamer, WebRtcMode
 import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
 import UI.RecipeResults as RecipeResults
+import UI.ShowRecepy as ShowRecepy
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
@@ -989,7 +990,8 @@ def requirements_page():
     process_voice_commands_requirements(ingredients, allergens, equipment)
     voice_panel()
 
-    st.write("Choose the ingredients you already have, and tick any allergens you need to avoid.")
+    st.write(
+        "Choose the ingredients you already have, and tick any allergens you need to avoid.")
 
     st.subheader("Ingredients I have")
     checkbox_grid("selected_ingredients", ingredients)
@@ -999,8 +1001,10 @@ def requirements_page():
 
     # Allergens the user needs to avoid
     st.subheader("Allergens to avoid")
-    st.caption("Tick any allergens you need to avoid. Hover over a checkbox for more information.")
-    helps = {allergen: ALLERGEN_INFO.get(allergen.strip().lower()) for allergen in allergens}
+    st.caption(
+        "Tick any allergens you need to avoid. Hover over a checkbox for more information.")
+    helps = {allergen: ALLERGEN_INFO.get(
+        allergen.strip().lower()) for allergen in allergens}
     checkbox_grid("allergens", allergens, helps=helps)
 
     # Send selected allergies to the cookbook's allergy filter
@@ -1019,9 +1023,9 @@ def requirements_page():
         st.rerun()
 
     st.divider()
-    back,skip, nxt = st.columns(3)
-    if back.button("Back",key="back-button"):
-        st.session_state.step-=1
+    back, skip, nxt = st.columns(3)
+    if back.button("Back", key="back-button"):
+        st.session_state.step -= 1
         st.rerun()
 
     if skip.button("Skip", key="skip-button", type="tertiary"):
@@ -1041,11 +1045,24 @@ def main():
     if "step" not in st.session_state:
         st.session_state.step = 0
 
+    if "recipeID" not in st.session_state:
+        st.session_state.recipeID = None
+
     add_css()
 
     if st.session_state.step == 0:
         UserSettings.page(Current=1, Total=2)
+
     elif st.session_state.step == 1:
         requirements_page()
+
     elif st.session_state.step == 2:
-        RecipeResults._Demo()
+        Opened = RecipeResults._Demo()
+
+        if Opened is not None:
+            st.session_state.recipeID = Opened
+            st.session_state.step = 3
+            st.rerun()
+
+    elif st.session_state.step == 3:
+        ShowRecepy.DisplayUI(st.session_state.recipeID)

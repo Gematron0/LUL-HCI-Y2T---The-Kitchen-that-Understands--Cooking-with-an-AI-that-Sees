@@ -8,7 +8,8 @@ import recipesClass
 AllRecipes = []
 LoadErrors = []
 
-_InfoFiles = {"recipeinfo.json", "ingredients.json", "equipment.json", "allergen.json"}
+_InfoFiles = {"recipeinfo.json", "ingredients.json",
+              "equipment.json", "allergen.json"}
 _StepFile = re.compile(r"^Step_(\d+)\.json$", re.IGNORECASE)
 
 
@@ -25,7 +26,8 @@ def _ReadJson(Path_: Path, Required: bool = True):
         with open(Path_, "r", encoding="utf-8") as File:
             return json.load(File)
     except (OSError, ValueError) as Error:
-        raise RecipeDataError(f"{Path_.name} can not be read: {Error}") from Error
+        raise RecipeDataError(
+            f"{Path_.name} can not be read: {Error}") from Error
 
 
 def _Center(Value, Where: str) -> tuple:
@@ -34,7 +36,8 @@ def _Center(Value, Where: str) -> tuple:
         return 0, 0
     if isinstance(Value, (list, tuple)) and len(Value) >= 2 and all(isinstance(N, (int, float)) for N in Value[:2]):
         return Value[0], Value[1]
-    raise RecipeDataError(f"{Where}: ImageCenter must look like [x, y]; got {Value!r}")
+    raise RecipeDataError(
+        f"{Where}: ImageCenter must look like [x, y]; got {Value!r}")
 
 
 def _StepFiles(RecipeDir: Path) -> list:
@@ -45,7 +48,8 @@ def _StepFiles(RecipeDir: Path) -> list:
         if File.is_file() and Match:
             Found.append((int(Match.group(1)), File))
         elif File.is_file() and File.suffix.lower() == ".json" and File.name.lower() not in _InfoFiles:
-            logging.warning(f"{File} is not a step file (Step_<number>.json) and is ignored")
+            logging.warning(
+                f"{File} is not a step file (Step_<number>.json) and is ignored")
     return [File for _, File in sorted(Found, key=lambda Item: Item[0])]
 
 
@@ -56,7 +60,8 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
         raise RecipeDataError("RecipeInfo.json must be an object")
 
     if Info.get("DisplayRecipeInSearch") == False:
-        logging.info(f"recipe {Info.get('RecipeName')} has been ignored and skipped")
+        logging.info(
+            f"recipe {Info.get('RecipeName')} has been ignored and skipped")
         return None
 
     RecipeName = Info.get("RecipeName")
@@ -64,7 +69,8 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
         raise RecipeDataError("RecipeInfo.json has no RecipeName")
     if RecipeName in Names:
         Unique = f"{RecipeName} ({RecipeDir.name})"
-        logging.warning(f"There is already a recipe called {RecipeName!r}, this one is called {Unique!r}")
+        logging.warning(
+            f"There is already a recipe called {RecipeName!r}, this one is called {Unique!r}")
         RecipeName = Unique
 
     X, Y = _Center(Info.get("ImageCenter"), "RecipeInfo.json")
@@ -85,7 +91,8 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
         if not isinstance(Step, dict):
             raise RecipeDataError(f"{File.name} must be an object")
         StepX, StepY = _Center(Step.get("ImageCenter"), File.name)
-        Recipe.Add_Step(Number, Step.get("Title") or "", Step.get("Text") or "", Step.get("ImagePath"), StepX, StepY)
+        Recipe.Add_Step(Number, Step.get("Title") or "", Step.get(
+            "Text") or "", Step.get("ImagePath"), StepX, StepY)
 
     Ingredients = _ReadJson(RecipeDir / "Ingredients.json")
     Allergens = _ReadJson(RecipeDir / "Allergen.json")
@@ -96,7 +103,8 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
 
     for Item in Ingredients:
         if not isinstance(Item, dict) or not {"ingredient", "amount", "type"} <= set(Item):
-            raise RecipeDataError(f"Ingredients.json: every ingredient needs ingredient, amount and type; got {Item!r}")
+            raise RecipeDataError(
+                f"Ingredients.json: every ingredient needs ingredient, amount and type; got {Item!r}")
         Recipe.Add_Ingredient(Item["ingredient"], Item["amount"], Item["type"])
     for Item in Equipment:
         Recipe.add_Equipment(Item)
@@ -121,7 +129,8 @@ def ConvertRecipesIntoClass(_subProgressBar, RecipesDir=None):
     logging.debug("Starting the conversion of recipes into class format.")
     _subProgressBar.progress(0)
 
-    RecipesDir = Path(RecipesDir) if RecipesDir else Path(__file__).resolve().parent / "Recipes"
+    RecipesDir = Path(RecipesDir) if RecipesDir else Path(
+        __file__).resolve().parent / "Recipes"
     logging.debug(f"Loading recipes from directory: {RecipesDir}")
 
     global AllRecipes
@@ -137,7 +146,8 @@ def ConvertRecipesIntoClass(_subProgressBar, RecipesDir=None):
             if Folder.name.isdecimal():
                 Folders.append(Folder)
             else:
-                logging.warning(f"{Folder} is not a recipe folder (its name must be a number) and is ignored")
+                logging.warning(
+                    f"{Folder} is not a recipe folder (its name must be a number) and is ignored")
     else:
         logging.error(f"The recipe folder {RecipesDir} does not exist")
         LoadErrors.append(f"The recipe folder {RecipesDir} does not exist")
@@ -169,13 +179,15 @@ def ConvertRecipesIntoClass(_subProgressBar, RecipesDir=None):
         RecipeKeys[Recipe.get_name()] = len(AllRecipes) - 1
 
     _subProgressBar.progress(1.0)
-    logging.debug(f"{RecipeKeys}")
+    logging.info(f"{AllRecipes}")
     logging.info("Finished converting recipes")
 
     return AllRecipes, RecipeKeys
 
 
 def get_recipes():
+    global AllRecipes
+    logging.info(f"all rec: {AllRecipes}")
     return AllRecipes
 
 

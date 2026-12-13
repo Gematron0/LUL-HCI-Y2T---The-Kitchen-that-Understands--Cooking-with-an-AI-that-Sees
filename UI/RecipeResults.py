@@ -25,7 +25,8 @@ def FormatTime(Time) -> str:
 
 def FormatQuantity(Quantity, Unit) -> str:
     """800.0, "g" -> "800 g"    0.5, "tbs" -> "0.5 tbs"    3.0, "" -> "3" """
-    Amount = str(int(Quantity)) if float(Quantity).is_integer() else str(round(float(Quantity), 2))
+    Amount = str(int(Quantity)) if float(
+        Quantity).is_integer() else str(round(float(Quantity), 2))
     return f"{Amount} {Unit}".strip()
 
 
@@ -43,7 +44,8 @@ def GetRecipeInfo(Recipe) -> dict:
     Steps = []
     for Index in range(Recipe.GetTotalSteps()):
         Step = Recipe.Get_step(Index)
-        Steps.append((Step.getStepTitle(), CleanText(Step.getStepInstructions())))
+        Steps.append(
+            (Step.getStepTitle(), CleanText(Step.getStepInstructions())))
 
     return {
         "ID": Recipe.get_recipe_id(),
@@ -75,11 +77,13 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
         raise ValueError("RecipeIDs must be a list.")
 
     if not isinstance(RecipesClass, list):
-        logging.error(f"RecipesClass must be a list; got: {type(RecipesClass)}")
+        logging.error(
+            f"RecipesClass must be a list; got: {type(RecipesClass)}")
         raise ValueError("RecipesClass must be a list.")
 
     if isinstance(AvoidAllergens, str) or not isinstance(AvoidAllergens, (list, tuple, set, frozenset)):
-        logging.error(f"AvoidAllergens must be a list of str; got: {type(AvoidAllergens)}")
+        logging.error(
+            f"AvoidAllergens must be a list of str; got: {type(AvoidAllergens)}")
         raise ValueError("AvoidAllergens must be a list of str.")
 
     Avoid = {str(Allergen).lower() for Allergen in AvoidAllergens}
@@ -88,7 +92,8 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
     Picked, Hidden, Unknown, Seen = [], [], [], set()
     for RecipeID in RecipeIDs:
         if isinstance(RecipeID, bool) or not isinstance(RecipeID, int) or RecipeID not in ById:
-            logging.warning(f"Skipped recipe ID that does not exist: {RecipeID!r}")
+            logging.warning(
+                f"Skipped recipe ID that does not exist: {RecipeID!r}")
             Unknown.append(RecipeID)
             continue
 
@@ -98,7 +103,8 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
 
         Recipe = ById[RecipeID]
         if Avoid & {str(Allergen).lower() for Allergen in Recipe.get_Allergies()}:
-            logging.debug(f"Hidden {Recipe.get_name()}, it has an allergen the user avoids")
+            logging.debug(
+                f"Hidden {Recipe.get_name()}, it has an allergen the user avoids")
             Hidden.append(Recipe)
             continue
 
@@ -125,12 +131,15 @@ def _DrawCard(Info: dict, Rank: int, Ranked: bool, Key: str, ShowOpenButton: boo
         if Info["Time"]:
             Facts.append(f"⏱ {Info['Time']}")
         if Info["Servings"]:
-            Facts.append(f"🍽 {Info['Servings']:g} {'serving' if Info['Servings'] == 1 else 'servings'}")
-        Facts.append(f"📝 {len(Info['Steps'])} {'step' if len(Info['Steps']) == 1 else 'steps'}")
+            Facts.append(
+                f"🍽 {Info['Servings']:g} {'serving' if Info['Servings'] == 1 else 'servings'}")
+        Facts.append(
+            f"📝 {len(Info['Steps'])} {'step' if len(Info['Steps']) == 1 else 'steps'}")
         st.write("  ·  ".join(Facts))
 
         if Info["Allergens"]:
-            Chips = "".join(f'<span class="chip">{html.escape(str(Allergen))}</span>' for Allergen in Info["Allergens"])
+            Chips = "".join(
+                f'<span class="chip">{html.escape(str(Allergen))}</span>' for Allergen in Info["Allergens"])
             st.markdown("Allergens: " + Chips, unsafe_allow_html=True)
         else:
             st.caption("No allergens listed in the recipe data")
@@ -174,7 +183,8 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
     It uses expanders, so it can not be called inside of another st.expander.
     """
     if isinstance(MaxResults, bool) or not isinstance(MaxResults, int) or MaxResults < 1:
-        logging.error(f"MaxResults must be a positive int; got: {MaxResults!r}")
+        logging.error(
+            f"MaxResults must be a positive int; got: {MaxResults!r}")
         raise ValueError("MaxResults must be a positive int.")
 
     if OnOpen is not None and not callable(OnOpen):
@@ -184,14 +194,16 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
     Picked, Hidden, _ = PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens)
 
     if Hidden:
-        st.caption(f"Hidden because of your allergies: {', '.join(Recipe.get_name() for Recipe in Hidden)}")
+        st.caption(
+            f"Hidden because of your allergies: {', '.join(Recipe.get_name() for Recipe in Hidden)}")
 
     if not Picked:
         st.info("No recipes found. Try other words or remove an allergy.")
         return None
 
     CountKey = f"{Key}-count"
-    Signature = (tuple(RecipeIDs), tuple(sorted(str(Allergen).lower() for Allergen in AvoidAllergens)))
+    Signature = (tuple(RecipeIDs), tuple(sorted(str(Allergen).lower()
+                 for Allergen in AvoidAllergens)))
     if st.session_state.get(f"{Key}-signature") != Signature:
         st.session_state[f"{Key}-signature"] = Signature
         st.session_state[CountKey] = MaxResults
@@ -204,12 +216,13 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
 
     Left = len(Picked) - Count
     if Left > 0:
-        st.button(f"Show {min(Left, MaxResults)} more", key=f"{Key}-more", on_click=_ShowMore, args=(CountKey, MaxResults))
+        st.button(f"Show {min(Left, MaxResults)} more", key=f"{Key}-more",
+                  on_click=_ShowMore, args=(CountKey, MaxResults))
 
     return Opened
 
 
-def _Demo() -> None:
+def _Demo() -> Optional[int]:
     import sys
     from pathlib import Path
 
@@ -223,19 +236,35 @@ def _Demo() -> None:
             pass
 
     st.title("Recipe results")
+
     AllRecipes, _ = convertRecipesIntoClass.ConvertRecipesIntoClass(NoBar())
 
     Query = st.text_input("Recipe name", placeholder="e.g. pasta")
-    Have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)), key="have")
-    Avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)), key="avoid")
-    Have2 = st.multiselect("Equipment needed", sorted(getAllItems.getAllEquipment(AllRecipes)), key="have2")
+    Have = st.multiselect("Ingredients I have", sorted(
+        getAllItems.getAllIngredient(AllRecipes)), key="have")
+    Avoid = st.multiselect("Allergies to avoid", sorted(
+        getAllItems.getAllAllergen(AllRecipes)), key="avoid")
+    Have2 = st.multiselect("Equipment needed", sorted(
+        getAllItems.getAllEquipment(AllRecipes)), key="have2")
 
-    Search = {"Text": {Query} if Query else set(), "Ingredient": set(Have), "Allergen": set(Avoid), "Equipment": set(Have2)}
+    Search = {
+        "Text": {Query} if Query else set(),
+        "Ingredient": set(Have),
+        "Allergen": set(Avoid),
+        "Equipment": set(Have2)
+    }
+
     IDs = searchRecipes.searchRecipes(Search, AllRecipes)
 
-    Opened = DisplayRecipes(IDs, AllRecipes, AvoidAllergens=Avoid, MaxResults=3, Ranked=bool(Query or Have or Avoid or Have2))
-    if Opened is not None:
-        st.success(f"The app would open recipe {Opened}: {AllRecipes[Opened].get_name()}")
+    Opened = DisplayRecipes(
+        IDs,
+        AllRecipes,
+        AvoidAllergens=Avoid,
+        MaxResults=3,
+        Ranked=bool(Query or Have or Avoid or Have2)
+    )
+
+    return Opened
 
 
 if __name__ == "__main__":
