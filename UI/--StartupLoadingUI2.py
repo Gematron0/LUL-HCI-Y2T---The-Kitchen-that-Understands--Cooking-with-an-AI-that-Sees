@@ -78,7 +78,8 @@ def add_css():
         }
     }
     .st-key-back-button,
-    .st-key-next-button {
+    .st-key-next-button,
+    .st-key-skip-button {
         width: fit-content;
         margin: 0 auto;
     }
@@ -112,6 +113,20 @@ def add_css():
         background-color: blue;
         color: white;
     }
+    .st-key-skip-button button {
+        background-color: white;
+        color: purple;
+        border: 1px solid purple;
+        border-radius: 999px;
+        min-width: 120px;
+        padding: 10px 40px;
+        transition: background-color 1s, color 1s;
+     }
+
+    .st-key-skip-button button:hover {
+        background-color: purple;
+        color: white;
+     }
 
     .chip {
         display: inline-block;
