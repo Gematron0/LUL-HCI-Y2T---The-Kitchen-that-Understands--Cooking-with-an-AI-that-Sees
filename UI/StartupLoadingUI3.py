@@ -908,7 +908,7 @@ def requirements_page():
     st.divider()
     back,skip, nxt = st.columns(3)
     if back.button("Back",key="back-button"):
-        st.session_state.step=-1
+        st.session_state.step-=1
         st.rerun()
 
     if skip.button("Skip", key="skip-button", type="tertiary"):
