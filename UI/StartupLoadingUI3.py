@@ -32,6 +32,8 @@ VOICE_INTENTS = [
     "Go back a step",
     "Go forward a step",
     "List of allergens",
+    "List of kitchen equipment",
+    "Listof ingredients",
     "Select a recipe",
     "Needing help with the recepy",
 ]
@@ -529,7 +531,7 @@ def process_voice_commands(AllRecipes, RecipeKeys):
     names = list(RecipeKeys.keys())
     allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
     for intent, info in commands:
-        logging.info("voice command: %s -> %s", intent, info)
+        logging.info("voice command: ", intent, info)
         st.session_state.voice_last = intent
 
         if intent == "Go back a step":
@@ -716,21 +718,33 @@ def checkbox_grid(store, options, helps=None, on_change=None):
     }
 
 
-def process_voice_commands_requirements(allergens):
-    # voice commands for page 0, applied before the checkboxes are drawn:
-    #   "I'm allergic to ..."  -> ticks those allergens
-    #   "go forward a step"    -> same as pressing Next
+def process_voice_commands_requirements(ingredients, allergens, equipment):
+    # voice commands for page 0, applied before the checkboxes are drawn
     commands = st.session_state.pop("voice_queue", [])
-    lookup = {a.strip().lower(): a for a in allergens}
+    ingredient_lookup = {i.strip().lower(): i for i in ingredients}
+    allergen_lookup = {a.strip().lower(): a for a in allergens}
+    equipment_lookup = {e.strip().lower(): e for e in equipment}
     for intent, info in commands:
         logging.info("voice command (requirements page): %s -> %s", intent, info)
         st.session_state.voice_last = intent
 
-        if intent == "List of allergens" and info:
-            for allergen in info:
-                real = lookup.get(str(allergen).strip().lower())
+        if intent == "List of ingredients" and info:
+            for item in info:
+                real = ingredient_lookup.get(str(item).strip().lower())
+                if real:
+                    st.session_state[f"selected_ingredients_{real}"] = True
+
+        elif intent == "List of allergens" and info:
+            for item in info:
+                real = allergen_lookup.get(str(item).strip().lower())
                 if real:
                     st.session_state[f"allergens_{real}"] = True
+
+        elif intent == "List of kitchen equipment" and info:
+            for item in info:
+                real = equipment_lookup.get(str(item).strip().lower())
+                if real:
+                    st.session_state[f"equipment_{real}"] = True
 
         elif intent == "Go forward a step":
             st.session_state.voice_go_next = True
@@ -741,7 +755,7 @@ def requirements_page():
     ingredients, allergens, equipment = recipe_options()
 
     # act on anything the user said out loud, then show the microphone
-    process_voice_commands_requirements(allergens)
+    process_voice_commands_requirements(ingredients, allergens, equipment)
     voice_panel()
 
     st.write(
