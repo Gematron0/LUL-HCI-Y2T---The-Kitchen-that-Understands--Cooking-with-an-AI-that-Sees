@@ -225,14 +225,15 @@ def _Demo() -> None:
     st.title("Recipe results")
     AllRecipes, _ = convertRecipesIntoClass.ConvertRecipesIntoClass(NoBar())
 
-    Query = st.text_input("Recipe name", placeholder="e.g. pasta")
-    Have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)))
-    Avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)))
+     Query = st.text_input("Recipe name", placeholder="e.g. pasta")
+     Have = st.multiselect("Ingredients I have", sorted(getAllItems.getAllIngredient(AllRecipes)), key="have")
+     Avoid = st.multiselect("Allergies to avoid", sorted(getAllItems.getAllAllergen(AllRecipes)), key="avoid")
+     Have2 = st.multiselect("Equipment needed", sorted(getAllItems.getAllEquipment(AllRecipes)), key="have2")
 
-    Search = {"Text": {Query} if Query else set(), "Ingredient": set(Have), "Allergen": set(Avoid)}
-    IDs = searchRecipes.searchRecipes(Search, AllRecipes)
+     Search = {"Text": {Query} if Query else set(), "Ingredient": set(Have), "Allergen": set(Avoid), "Equipment": set(Have2)}
+     IDs = searchRecipes.searchRecipes(Search, AllRecipes)
 
-    Opened = DisplayRecipes(IDs, AllRecipes, AvoidAllergens=Avoid, MaxResults=3, Ranked=bool(Query or Have or Avoid))
+     Opened = DisplayRecipes(IDs, AllRecipes, AvoidAllergens=Avoid, MaxResults=3, Ranked=bool(Query or Have or Avoid or Have2))
     if Opened is not None:
         st.success(f"The app would open recipe {Opened}: {AllRecipes[Opened].get_name()}")
 
