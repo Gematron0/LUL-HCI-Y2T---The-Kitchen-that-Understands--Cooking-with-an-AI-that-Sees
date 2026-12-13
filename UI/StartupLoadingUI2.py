@@ -410,7 +410,7 @@ def camera_panel(AllRecipes):
         key="live-camera",
         mode=WebRtcMode.SENDRECV,
         video_frame_callback=on_frame,
-        media_stream_constraints={"video": True, "audio": False},
+        media_stream_constraints={"video": UserSettings.camera_constraint(), "audio": False},
         rtc_configuration={"iceServers": [
             {"urls": ["stun:stun.l.google.com:19302"]}]},
     )
@@ -543,7 +543,9 @@ def voice_panel():
     # turns the microphone on and shows what the assistant last heard
     if not VOICE_AVAILABLE:
         return
-    with st.expander("🎙️ Voice assistant", expanded=False):
+    # open while the voice commands are on: a streamlit-webrtc widget that is drawn inside a closed expander stays 0 pixels high,
+    # then its START button can not be seen and the microphone never starts
+    with st.expander("🎙️ Voice assistant", expanded=UserSettings.voice_commands_on()):
         # the switch "Enable voice commands" of the User settings page decides: off = the wake word is not listened for
         if not UserSettings.voice_commands_on():
             try:
@@ -560,7 +562,7 @@ def voice_panel():
         )
         try:
             VDR.SetInterests(VOICE_INTENTS)
-            VDR.RenderMicrophone()
+            VDR.RenderMicrophone(UserSettings.mic_constraint())  # the microphone of the settings page
             VDR.PassiveVoiceDetect_Start()
         except Exception:
             logging.exception("the voice assistant could not start")

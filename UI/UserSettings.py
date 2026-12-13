@@ -78,6 +78,23 @@ def assistant_volume() -> float:
     return (Values["speaker_volume"] / 100) * (Values["assistant_volume"] / 100)
 
 
+def _DeviceConstraint(Key: str):
+    Id = get_settings()[Key]
+    if not isinstance(Id, str) or Id in ("", "default"):
+        return True  # no choice made = the default device of the browser
+    return {"deviceId": {"ideal": Id}}  # "ideal": if the device is gone, the browser takes another one instead of failing
+
+
+def mic_constraint():
+    """For streamlit_webrtc: media_stream_constraints={"audio": mic_constraint()}. The microphone the person picked in the settings."""
+    return _DeviceConstraint("mic_id")
+
+
+def camera_constraint():
+    """For streamlit_webrtc: media_stream_constraints={"video": camera_constraint()}. The camera the person picked in the settings."""
+    return _DeviceConstraint("camera_id")
+
+
 def voice_commands_on() -> bool:
     """True when the user switched "Enable voice commands" on in the settings (off until they do)."""
     return get_settings()["voice_commands"] is True

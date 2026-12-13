@@ -19,8 +19,8 @@ def PassiveVoiceDetect_End():
     PVD.PassiveVoiceDetect_End()
 
 
-def RenderMicrophone():
-    PVD.start_microphone()
+def RenderMicrophone(AudioConstraint=True):
+    PVD.start_microphone(AudioConstraint)
 
 
 def ActiveVoiceDetect_Start():

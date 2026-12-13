@@ -499,7 +499,8 @@ def PassiveVoiceDetect_End():
     logger.info("Assistant mode: STOPPED")
 
 # Create the audio callback only once per Streamlit session.
-def start_microphone():
+def start_microphone(AudioConstraint=True):
+    # AudioConstraint: True = the default microphone, or {"deviceId": {"ideal": id}} for a chosen one (UserSettings.mic_constraint())
     logger.info("Rendering microphone WebRTC component")
 
     # Create the audio callback only once per Streamlit session.
@@ -518,7 +519,7 @@ def start_microphone():
         mode=WebRtcMode.SENDONLY,
         audio_frame_callback=st.session_state.wakeword_audio_callback,
         media_stream_constraints={
-            "audio": True,
+            "audio": AudioConstraint,
             "video": False
         },
         async_processing=True
