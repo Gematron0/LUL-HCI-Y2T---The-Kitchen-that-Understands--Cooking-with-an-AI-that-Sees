@@ -11,6 +11,7 @@ import Tools.textToSpeech as textToSpeech
 import Tools.ingredientScanner as ingredientScanner
 import Tools.warningSystem as warningSystem
 import UI.RecipeResults as RecipeResults
+import UI.WarningPanel as WarningPanel
 import threading
 import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
@@ -371,6 +372,68 @@ def show_timers():
 
 def is_dangerous(text):
     return warningSystem.IsDangerousStep(text)
+
+
+def duration_label(seconds):
+    seconds = int(round(seconds))
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    parts = []
+    if hours:
+        parts.append(f"{hours} h")
+    if minutes:
+        parts.append(f"{minutes} min")
+    if secs:
+        parts.append(f"{secs} sec")
+    return " ".join(parts) or "0 sec"
+
+
+def suggested_timer(recipe, current):
+    """(seconds, label, longest label or None) of the step's timer, or None."""
+    total = recipe.GetTotalSteps()
+    if total == 0:
+        return None
+    current = min(current, total - 1)
+    text = get_step_text(recipe.Get_step(current))
+    if not isinstance(text, str):
+        return None
+    next_text = None
+    if current + 1 < total:
+        next_text = get_step_text(recipe.Get_step(current + 1))
+    if not isinstance(next_text, str):
+        next_text = None
+    try:
+        found = warningSystem.StepTimerDuration(text, next_text)
+    except Exception:
+        logging.exception("could not read the time of this step")
+        return None
+    if not found:
+        return None
+    low, high = found
+    seconds = low if low > 0 else high
+    longest = duration_label(high) if high > seconds else None
+    return seconds, duration_label(seconds), longest
+
+
+def start_step_timer(seconds, name, step_key):
+    started = st.session_state.setdefault("step_timers_started", set())
+    running = any(t["name"] == name for t in timers.Timers.values())
+    if step_key in started and running:
+        st.toast("The timer of this step is already running.")
+        return
+    try:
+        timers.create_timer(seconds, "seconds", name)
+    except ValueError:
+        logging.exception("could not start the timer of this step")
+        return
+    started.add(step_key)
+
+
+def show_step_warnings():
+    try:
+        WarningPanel.Run(st.container())
+    except Exception:
+        logging.exception("the warnings of this step could not be shown")
 
 
 @st.cache_resource
@@ -765,6 +828,7 @@ def cookbook_page():
     with right:
         steps_panel(recipe, current)
         needed_now(recipe, current)
+        show_step_warnings()
 
     st.divider()
     c1, c2, c3 = st.columns([2, 1, 1])
@@ -775,6 +839,26 @@ def cookbook_page():
                               label_visibility="collapsed")
     if c3.button("⏱ Start timer"):
         timers.create_timer(minutes, "minutes", f"Step {current + 1}")
+
+    suggestion = suggested_timer(recipe, current)
+    if suggestion:
+        seconds, label, longest = suggestion
+        name = f"Step {current + 1}"
+        step_key = (recipe.get_recipe_id(), current)
+        if longest:
+            hint = (
+                f"The step says {label} to {longest}. "
+                "The timer is set for the shorter time, +1 min adds more."
+            )
+        else:
+            hint = "The time is taken from the text of this step."
+        st.button(
+            f"⏱ Start {label} timer for this step",
+            key=f"suggested-timer-{step_key[0]}-{step_key[1]}",
+            help=hint,
+            on_click=start_step_timer,
+            args=(seconds, name, step_key),
+        )
     show_timers()
     check_for_danger()
 
