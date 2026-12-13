@@ -2,6 +2,7 @@ import logging
 import streamlit as st
 import os
 import re
+import shutil
 import tempfile
 import Tools.searchRecipes as searchRecipes
 import Tools.getAllItems as getAllItems
@@ -371,6 +372,16 @@ def watch_camera():
     path = latest_frame_path()
     if path is None:
         return
+
+
+    if VOICE_AVAILABLE:
+        try:
+            vdr_path = os.path.join(tempfile.gettempdir(), "vdr_current.jpg")
+            shutil.copyfile(path, vdr_path)
+            VDR.SetCurrentImage(vdr_path)
+        except Exception:
+            logging.exception("could not give the camera photo to the voice assistant")
+
     try:
         issues = warningSystem.CheckForIssues(path)
     except Exception:
@@ -404,7 +415,7 @@ def camera_panel(AllRecipes):
         key="live-camera",
         mode=WebRtcMode.SENDRECV,
         video_frame_callback=on_frame,
-        media_stream_constraints={"video": True, "audio": False},
+        media_stream_constraints={"video": UserSettings.camera_constraint(), "audio": False},
         rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
     )
 
@@ -508,7 +519,19 @@ def voice_panel():
     # turns the microphone on and shows what the assistant last heard
     if not VOICE_AVAILABLE:
         return
-    with st.expander("🎙️ Voice assistant", expanded=False):
+    # open while the voice commands are on: a streamlit-webrtc widget that is drawn inside a closed expander stays 0 pixels high,
+    # then its START button can not be seen and the microphone never starts
+    with st.expander("🎙️ Voice assistant", expanded=UserSettings.voice_commands_on()):
+        # the switch "Enable voice commands" of the User settings page decides: off = the wake word is not listened for
+        if not UserSettings.voice_commands_on():
+            try:
+                VDR.PassiveVoiceDetect_End()
+            except Exception:
+                logging.exception("could not stop the voice assistant")
+            st.caption(
+                "Voice commands are off. Turn them on in ⚙ Settings (Microphone → Enable voice commands)."
+            )
+            return
         st.caption(
             'Say the wake word, then a command: "go back a step", '
             '"go forward a step", "I\'m allergic to ...", '
@@ -516,7 +539,7 @@ def voice_panel():
         )
         try:
             VDR.SetInterests(VOICE_INTENTS)
-            VDR.RenderMicrophone()
+            VDR.RenderMicrophone(UserSettings.mic_constraint())  # the microphone of the settings page
             VDR.PassiveVoiceDetect_Start()
         except Exception:
             logging.exception("the voice assistant could not start")
@@ -537,7 +560,7 @@ def process_voice_commands(AllRecipes, RecipeKeys):
     names = list(RecipeKeys.keys())
     allergen_lookup = {a.lower(): a for a in getAllItems.getAllAllergen(AllRecipes)}
     for intent, info in commands:
-        logging.info("voice command: ", intent, info)
+        logging.info("voice command: %s -> %s", intent, info)
         st.session_state.voice_last = intent
 
         if intent == "Go back a step":
