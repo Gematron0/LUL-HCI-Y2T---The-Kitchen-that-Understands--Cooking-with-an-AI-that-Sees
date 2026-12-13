@@ -7,7 +7,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-BackgroundImage = Path(__file__).resolve().parent / "StartupBackground.png"  # next to this file, so it also works when the app is started from another folder
+BackgroundImage = Path(__file__).resolve().parent / "StartupBackground.png"
 
 
 def run_html(code):

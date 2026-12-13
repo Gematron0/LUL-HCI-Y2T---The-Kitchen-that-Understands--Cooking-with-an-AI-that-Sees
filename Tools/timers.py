@@ -6,19 +6,15 @@ import time
 
 Units = {"seconds": 1, "minutes": 60, "hours": 3600}
 
-# other ways to write the same unit
 _UnitNames = {
     "s": "seconds", "sec": "seconds", "secs": "seconds", "second": "seconds",
     "m": "minutes", "min": "minutes", "mins": "minutes", "minute": "minutes",
     "h": "hours", "hr": "hours", "hrs": "hours", "hour": "hours",
 }
 
-# the app has more than one thread (fragments, browser tabs) that use the timers
 _Lock = threading.RLock()
 
-# Every browser tab (Streamlit session) has its own timers, so two people do not see or collect each other's timers.
-# Outside of Streamlit (a script, a test) all calls share one set of timers.
-_Sets = {}  # session id (or None) -> {"timers": {id: {"name", "end"}}, "next": next free id}
+_Sets = {}
 
 
 def _SessionId():
@@ -27,7 +23,7 @@ def _SessionId():
 
         Context = get_script_run_ctx(suppress_warning=True)
         return Context.session_id if Context else None
-    except Exception:  # streamlit missing or too old: one shared set
+    except Exception:
         return None
 
 
@@ -36,7 +32,7 @@ def _Set() -> dict:
     Id = _SessionId()
     if Id not in _Sets:
         for Old in [Key for Key, Value in _Sets.items() if Key is not None and not Value["timers"]]:
-            del _Sets[Old]  # sessions that are closed and have no timers left
+            del _Sets[Old]
         _Sets[Id] = {"timers": {}, "next": 0}
     return _Sets[Id]
 
@@ -68,7 +64,6 @@ class _SessionTimers(collections.abc.MutableMapping):
         with _Lock:
             return repr(_Set()["timers"])
 
-    # lists made while the lock is held: a timer that is removed by another thread while someone loops over the timers can not break that loop
     def keys(self):
         with _Lock:
             return list(_Set()["timers"])
@@ -82,10 +77,10 @@ class _SessionTimers(collections.abc.MutableMapping):
             return list(_Set()["timers"].items())
 
 
-Timers = _SessionTimers()  # id -> {"name": ..., "end": time when it runs out}
+Timers = _SessionTimers()
 
 
-def __getattr__(Name):  # `timers.NextId` still works, it is the next free id of the calling session
+def __getattr__(Name):
     if Name == "NextId":
         with _Lock:
             return _Set()["next"]
@@ -120,7 +115,7 @@ def create_timer(Amount, Unit="seconds", Name=None, TimerId=None):
     with _Lock:
         Mine = _Set()
         if TimerId is None:
-            while Mine["next"] in Mine["timers"]:  # an id that someone picked himself is not used twice
+            while Mine["next"] in Mine["timers"]:
                 Mine["next"] += 1
             TimerId = Mine["next"]
             Mine["next"] += 1
@@ -141,7 +136,6 @@ def add_time(TimerId, Amount, Unit="seconds") -> None:
     with _Lock:
         if TimerId not in Timers:
             raise KeyError(f"There is no timer with id {TimerId!r}")
-        # a timer that just ran out (and was not collected yet) gets the extra time from now on
         Timers[TimerId]["end"] = max(Timers[TimerId]["end"], time.time()) + Seconds
     logging.info(f"added {Amount} {Unit} to timer {TimerId}")
 
@@ -154,7 +148,6 @@ def cancel_timer(TimerId) -> bool:
 
 
 def time_left(TimerId) -> float:
-    # a timer that does not exist (anymore) has no time left, another thread may have just removed it
     with _Lock:
         if TimerId not in Timers:
             return 0
@@ -177,7 +170,6 @@ def list_timers() -> list:
 
 
 def check_timers() -> list:
-    # returns a warning for every timer that ran out and removes it
     Warnings = []
     with _Lock:
         for TimerId in list(Timers):
@@ -188,14 +180,13 @@ def check_timers() -> list:
     return Warnings
 
 
-# quick demo: python Tools/timers.py
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING)
     Pasta = create_timer(2, "seconds", "Pasta")
     Eggs = create_timer(3, "seconds", "Eggs")
     Tea = create_timer(60, "seconds", "Tea")
-    cancel_timer(Tea)  # never rings
-    add_time(Pasta, 2, "seconds")  # now 4 s
+    cancel_timer(Tea)
+    add_time(Pasta, 2, "seconds")
     for Second in range(1, 7):
         time.sleep(1)
         print(f"{Second} s: left {[(Timer['name'], round(Timer['left'])) for Timer in list_timers()]} {check_timers()}")

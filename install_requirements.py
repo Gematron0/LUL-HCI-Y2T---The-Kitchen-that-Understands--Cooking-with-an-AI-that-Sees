@@ -26,7 +26,6 @@ def main(Arguments) -> int:
     with tempfile.TemporaryDirectory() as Folder:
         Filtered = Path(Folder) / "requirements-this-computer.txt"
         Filtered.write_text("\n".join(Kept) + "\n", encoding="utf-8")
-        # "python -m pip" is always the pip of the python that runs this script (the one of the .venv when it is active)
         return subprocess.call([sys.executable, "-m", "pip", "install", "-r", str(Filtered)])
 
 

@@ -2,14 +2,12 @@
   "use strict";
 
   const SAVE_KEY = "kitchen.settings";
-  // the label (the name of the device) is kept too: browsers hand out new device ids now and then, the name is still the same
   const DEFAULTS = { mic_id: "default", speaker_id: "default", camera_id: "default", mic_label: "", speaker_label: "", camera_label: "",
-                     mic_volume: 75, speaker_volume: 75, assistant_volume: 80, voice_commands: false };
-  const LISTEN_MS = 4000;       // how long the microphone test listens
-  const SILENCE = 0.01;         // quieter than this the whole time = we heard nothing
+                     mic_volume: 75, speaker_volume: 75, assistant_volume: 80, voice_commands: true };
+  const LISTEN_MS = 4000;
+  const SILENCE = 0.01;
   const METER_BARS = 24;
 
-  // all the words on the page, in one place
   const T = {
     systemDefault: "System default",
     noSwitch: "System default (this browser can't switch speakers)",
@@ -40,21 +38,20 @@
     camIsOn: "camera is ON",
   };
 
-  // ---------- small helpers (no browser needed, the tests use them too) ----------
   function clamp(n, lo, hi) { n = Number(n); if (!Number.isFinite(n)) n = lo; return Math.min(hi, Math.max(lo, n)); }
-  const micGain = (volume) => clamp(volume, 0, 100) / 50;          // 50 = as it is, 100 = twice as loud, 0 = muted
-  const chimeGain = (effective) => 0.4 * clamp(effective, 0, 1);   // the beep is never louder than 40%
+  const micGain = (volume) => clamp(volume, 0, 100) / 50;
+  const chimeGain = (effective) => 0.4 * clamp(effective, 0, 1);
   function rmsOf(samples) {
     let sum = 0;
     for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
     return samples.length ? Math.sqrt(sum / samples.length) : 0;
   }
-  function levelFromRms(rms) {                                      // -60 dB .. 0 dB  ->  0 .. 1
+  function levelFromRms(rms) {
     if (!(rms > 0)) return 0;
     return clamp((20 * Math.log10(rms) + 60) / 60, 0, 1);
   }
   const cleanId = (v) => (typeof v === "string" && v.length > 0 && v.length <= 300 ? v : "default");
-  function cleanSettings(raw) {                                     // only known keys, in range (localStorage can hold anything)
+  function cleanSettings(raw) {
     const out = {};
     if (!raw || typeof raw !== "object") return out;
     for (const key of ["mic_id", "speaker_id", "camera_id"]) if (key in raw) out[key] = cleanId(raw[key]);
@@ -80,20 +77,19 @@
     try { return cleanSettings(JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null")); } catch (e) { return {}; }
   }
   function writeSaved(partial) {
-    try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({}, loadSaved(), cleanSettings(partial)))); } catch (e) { /* storage blocked: fine */ }
+    try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({}, loadSaved(), cleanSettings(partial)))); } catch (e) { }
   }
 
-  // ---------- talking to Streamlit (the component protocol, no npm needed) ----------
   const $ = (id) => document.getElementById(id);
   function send(message) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true }, message), "*"); }
   let lastSent = "";
-  function emit(value) {                                            // send a value to Python, only when it changed
+  function emit(value) {
     const text = JSON.stringify(value);
     if (text === lastSent) return;
     lastSent = text;
     send({ type: "streamlit:setComponentValue", value: value, dataType: "json" });
   }
-  function fitHeight() {                                           // the height of the content, not of the frame (that one never gets smaller)
+  function fitHeight() {
     const root = $("root");
     send({ type: "streamlit:setFrameHeight", height: Math.ceil((root ? root.getBoundingClientRect().height : 0) + 16) });
   }
@@ -105,15 +101,13 @@
     if (theme.font) document.body.style.fontFamily = theme.font;
   }
 
-  // ---------- pieces both panels use ----------
   const hasDevices = () => !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices);
   const sinkSupported = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
-  function fillSelect(select, items, current, defaultLabel, label) {   // "System default" + the devices, keeps the choice if it still exists
+  function fillSelect(select, items, current, defaultLabel, label) {
     select.innerHTML = "";
     const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; select.appendChild(o); };
     add("default", defaultLabel);
     items.forEach((d) => add(d.id, d.label));
-    // the same id, or else a device with the same name (the id can change), or else the default
     const found = items.find((d) => d.id === current) || (label ? items.find((d) => d.label === label) : null);
     select.value = found ? found.id : "default";
     return select.value;
@@ -127,7 +121,6 @@
   }
   async function listDevices() {
     const all = await navigator.mediaDevices.enumerateDevices();
-    // Chrome adds "default" and "communications" ("System default" covers them); before the user gave access the id is empty: not usable yet
     const real = (d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications";
     const pick = (kind, noun) => all.filter((d) => d.kind === kind && real(d)).map((d, i) => ({ id: d.deviceId, label: deviceName(d, i, noun) }));
     return { mics: pick("audioinput", "Microphone"), speakers: pick("audiooutput", "Speaker"), cameras: pick("videoinput", "Camera"),
@@ -135,13 +128,10 @@
   }
   function stopStream(stream) { if (stream) stream.getTracks().forEach((t) => t.stop()); }
 
-  // =====================================================================================================================
-  //  AUDIO PANEL
-  // =====================================================================================================================
   function mountAudio(args) {
     const state = Object.assign({}, DEFAULTS, loadSaved(), cleanSettings(args.initial));
     let devices = { mics: [], speakers: [] };
-    let permission = "prompt";                   // prompt | granted | denied | unsupported | insecure
+    let permission = "prompt";
     let lastTest = null;
     let busy = false;
     let audioCtx = null;
@@ -180,7 +170,6 @@
     el.test.textContent = T.test;
     for (let i = 0; i < METER_BARS; i++) el.meter.appendChild(document.createElement("i"));
 
-    // ----- showing the state -----
     function showSliders() {
       setSlider(el.micvol, el.micvolOut, state.mic_volume);
       setSlider(el.spkvol, el.spkvolOut, state.speaker_volume);
@@ -219,7 +208,6 @@
     }
     function enableTest() { el.test.disabled = busy || permission === "insecure" || permission === "unsupported"; }
 
-    // ----- sending to Python and the browser memory -----
     function sendNow() {
       emit({ kind: "audio", permission: permission, sink_id_supported: sinkSupported(), test: lastTest,
              settings: { mic_id: state.mic_id, speaker_id: state.speaker_id, mic_label: state.mic_label, speaker_label: state.speaker_label, mic_volume: state.mic_volume, speaker_volume: state.speaker_volume,
@@ -229,10 +217,9 @@
     function changed() {
       writeSaved(state);
       clearTimeout(emitTimer);
-      emitTimer = setTimeout(sendNow, 120);   // a slider that is being dragged sends many values: wait a moment
+      emitTimer = setTimeout(sendNow, 120);
     }
 
-    // ----- devices -----
     async function refreshDevices() {
       if (!window.isSecureContext && location.hostname !== "localhost") { permission = "insecure"; }
       else if (!hasDevices()) { permission = "unsupported"; }
@@ -252,7 +239,7 @@
     async function askPermission() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stopStream(stream);                                   // we only need the permission, not the sound
+        stopStream(stream);
         permission = "granted";
       } catch (error) {
         permission = error && (error.name === "NotAllowedError" || error.name === "SecurityError") ? "denied" : permission;
@@ -261,16 +248,15 @@
       await refreshDevices();
     }
 
-    // ----- sound -----
     function context() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       return audioCtx;
     }
-    async function toSpeaker(audio) {                         // play on the chosen speaker, if the browser can
-      if (sinkSupported() && audio.setSinkId) { try { await audio.setSinkId(state.speaker_id === "default" ? "" : state.speaker_id); } catch (e) { /* default speaker */ } }
+    async function toSpeaker(audio) {
+      if (sinkSupported() && audio.setSinkId) { try { await audio.setSinkId(state.speaker_id === "default" ? "" : state.speaker_id); } catch (e) { } }
     }
     const effectiveVolume = () => (clamp(state.speaker_volume, 0, 100) / 100) * (clamp(state.assistant_volume, 0, 100) / 100);
-    async function chime() {                                  // a short two-tone beep at the volume the assistant would have
+    async function chime() {
       const volume = chimeGain(effectiveVolume());
       if (!volume || busy) return;
       try {
@@ -288,7 +274,7 @@
         const audio = new Audio(); audio.srcObject = out.stream;
         await toSpeaker(audio); await audio.play();
         setTimeout(() => { audio.pause(); audio.srcObject = null; }, 600);
-      } catch (e) { /* the browser did not allow sound yet: nothing to do */ }
+      } catch (e) { }
     }
     function recorderFor(stream) {
       if (typeof MediaRecorder === "undefined") return null;
@@ -310,7 +296,7 @@
       await new Promise((resolve) => {
         const done = () => resolve();
         audio.addEventListener("ended", done); audio.addEventListener("error", done);
-        setTimeout(done, LISTEN_MS + 3000);                   // never wait for ever
+        setTimeout(done, LISTEN_MS + 3000);
         audio.play().catch(done);
       });
       URL.revokeObjectURL(url);
@@ -322,7 +308,6 @@
       sendNow();
     }
 
-    // the test: listen 4 seconds (the bars move), play it back, ask if it was heard
     async function runTest() {
       if (busy) return;
       busy = true; enableTest(); lastTest = null; setStatus(T.starting);
@@ -332,7 +317,7 @@
         permission = "granted";
         const ctx = context(); await ctx.resume();
         const source = ctx.createMediaStreamSource(stream), gain = ctx.createGain(), analyser = ctx.createAnalyser(), sink = ctx.createMediaStreamDestination();
-        gain.gain.value = micGain(state.mic_volume);          // the microphone volume slider
+        gain.gain.value = micGain(state.mic_volume);
         analyser.fftSize = 1024;
         source.connect(gain); gain.connect(analyser); gain.connect(sink);
         const samples = new Float32Array(analyser.fftSize), recorder = recorderFor(sink.stream);
@@ -349,7 +334,7 @@
           }, 50);
         });
         const recording = recorder ? await recorder.stop() : null;
-        stopStream(stream); stream = null;                    // the microphone is closed as soon as the test is over
+        stopStream(stream); stream = null;
         if (peak < SILENCE) return finish("mic_silent", T.silent, "warn");
         if (!recording) return finish("mic_ok", T.okMicOnly, "ok");
         drawMeter(0); setStatus(T.playing);
@@ -361,12 +346,11 @@
       }
     }
 
-    // ----- what the user does -----
     el.mic.addEventListener("change", () => { state.mic_id = el.mic.value; state.mic_label = chosenLabel(el.mic); changed(); });
     el.spk.addEventListener("change", () => { state.speaker_id = el.spk.value; state.speaker_label = chosenLabel(el.spk); changed(); chime(); });
     [["micvol", "micvolOut", "mic_volume"], ["spkvol", "spkvolOut", "speaker_volume"], ["aivol", "aivolOut", "assistant_volume"]].forEach(([id, out, key]) => {
       $(id).addEventListener("input", (e) => { state[key] = Math.round(clamp(e.target.value, 0, 100)); setSlider($(id), $(out), state[key]); changed(); });
-      if (key !== "mic_volume") $(id).addEventListener("change", chime);      // let go of the slider = hear how loud it is
+      if (key !== "mic_volume") $(id).addEventListener("change", chime);
     });
     el.voice.addEventListener("change", () => { state.voice_commands = el.voice.checked; showVoiceHint(); changed(); });
     el.test.addEventListener("click", runTest);
@@ -376,27 +360,24 @@
     showSliders(); drawMeter(0); showBanner(); enableTest();
     refreshDevices().catch(() => { permission = "unsupported"; showBanner(); sendNow(); });
     if (hasDevices()) navigator.mediaDevices.addEventListener("devicechange", () => refreshDevices().catch(() => {}));
-    try {                                                     // a "blocked" decision is noticed without asking again
+    try {
       if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "microphone" }).then((p) => {
         const apply = () => { if (p.state === "denied") { permission = "denied"; } else if (p.state === "granted") { permission = "granted"; } showBanner(); enableTest(); sendNow(); };
         p.addEventListener("change", () => refreshDevices().then(apply)); if (p.state === "denied") apply();
       }).catch(() => {});
-    } catch (e) { /* some browsers can't ask */ }
+    } catch (e) { }
     window.addEventListener("pagehide", () => { if (audioCtx) audioCtx.close(); });
     sendNow();
   }
 
-  // =====================================================================================================================
-  //  CAMERA PANEL
-  // =====================================================================================================================
   function mountCamera(args) {
     const start0 = Object.assign({}, DEFAULTS, loadSaved(), cleanSettings(args.initial));
     const state = { camera_id: start0.camera_id, camera_label: start0.camera_label, camera_on: false };
     let cameras = [];
     let stream = null;
-    let phase = "off";                           // off | starting | on | error
+    let phase = "off";
     let error = "";
-    let token = 0;                               // a newer start / stop makes an older one stop
+    let token = 0;
 
     $("root").setAttribute("aria-label", "Camera settings");
     $("root").innerHTML = `
@@ -441,12 +422,12 @@
       if (!hasDevices() || !navigator.mediaDevices.getUserMedia) { error = T.insecure; phase = "error"; show(); sendNow(); return; }
       try {
         const opened = await navigator.mediaDevices.getUserMedia({ video: constraintsFor(state.camera_id, {}) });
-        if (mine !== token) { stopStream(opened); return; }                // the user already clicked again
+        if (mine !== token) { stopStream(opened); return; }
         stream = opened; el.video.srcObject = opened;
         opened.getVideoTracks().forEach((t) => t.addEventListener("ended", () => { if (stream === opened) { error = "The camera was disconnected."; stop("error"); } }));
         await el.video.play().catch(() => {});
         phase = "on"; show(); sendNow();
-        await refreshCameras(); sendNow();                                 // the names are known now
+        await refreshCameras(); sendNow();
       } catch (e) {
         if (mine !== token) return;
         stream = null; error = friendlyError(e, "camera"); phase = "error"; show(); sendNow();
@@ -456,7 +437,7 @@
     el.btn.addEventListener("click", () => { if (phase === "on" || phase === "starting") stop(); else start(); });
     el.cam.addEventListener("change", () => {
       state.camera_id = el.cam.value; state.camera_label = chosenLabel(el.cam); writeSaved({ camera_id: state.camera_id, camera_label: state.camera_label });
-      if (phase === "on" || phase === "starting") start();                 // switch the picture to the new camera
+      if (phase === "on" || phase === "starting") start();
       else sendNow();
     });
     if (hasDevices()) navigator.mediaDevices.addEventListener("devicechange", () => refreshCameras().then(sendNow).catch(() => {}));
@@ -466,11 +447,10 @@
     sendNow();
   }
 
-  // ---------- start ----------
   let mounted = false;
   function onRender(args, theme) {
     applyTheme(theme);
-    if (mounted) return;                          // later renders only bring the same page back, the browser keeps the live state
+    if (mounted) return;
     mounted = true;
     if (args.mode === "camera") mountCamera(args); else mountAudio(args);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitHeight).observe($("root"));
@@ -480,6 +460,6 @@
     const data = event.data;
     if (data && data.type === "streamlit:render") onRender(data.args || {}, data.theme || null);
   });
-  window.KitchenDevices = { clamp, micGain, chimeGain, rmsOf, levelFromRms, cleanSettings, friendlyError, deviceName, constraintsFor };   // for the tests
+  window.KitchenDevices = { clamp, micGain, chimeGain, rmsOf, levelFromRms, cleanSettings, friendlyError, deviceName, constraintsFor };
   send({ type: "streamlit:componentReady", apiVersion: 1 });
 })();

@@ -287,12 +287,11 @@ def CleanSearchText(Text, RecipesClass) -> dict:
 
     Result = {"Text": set(), "Ingredient": set(), "Changes": {}}
     Typed_Words = re.findall(r"[a-z0-9]+", str(Text).lower())
-    if " ".join(Typed_Words) in Ingredients:  # the whole text is one ingredient, e.g. "chicken breast"
+    if " ".join(Typed_Words) in Ingredients:
         Result["Ingredient"].add(" ".join(Typed_Words))
     for Typed in Typed_Words:
         Chosen = Typed
         for Candidate in (Typed, _singular(Typed)):
-            # a part of a name is fine too: the user may be still typing "past"
             if Candidate in Words or any(Candidate in Name for Name in Names + list(Ingredients)):
                 Chosen = Candidate
                 break

@@ -6,9 +6,8 @@ from pathlib import Path
 import recipesClass
 
 AllRecipes = []
-LoadErrors = []  # one line for every recipe that could not be loaded, the cookbook page shows them
+LoadErrors = []
 
-# the files of a recipe that are not steps
 _InfoFiles = {"recipeinfo.json", "ingredients.json", "equipment.json", "allergen.json"}
 _StepFile = re.compile(r"^Step_(\d+)\.json$", re.IGNORECASE)
 
@@ -63,7 +62,7 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
     RecipeName = Info.get("RecipeName")
     if not isinstance(RecipeName, str) or not RecipeName.strip():
         raise RecipeDataError("RecipeInfo.json has no RecipeName")
-    if RecipeName in Names:  # the name is the key of the recipe: a second recipe with it would hide the first one
+    if RecipeName in Names:
         Unique = f"{RecipeName} ({RecipeDir.name})"
         logging.warning(f"There is already a recipe called {RecipeName!r}, this one is called {Unique!r}")
         RecipeName = Unique
@@ -81,7 +80,6 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
         Info.get("ExpectedTimeInMinuets"),
     )
 
-    # adding all of the steps
     for Number, File in enumerate(_StepFiles(RecipeDir)):
         Step = _ReadJson(File)
         if not isinstance(Step, dict):
@@ -89,7 +87,6 @@ def _LoadRecipe(RecipeDir: Path, Index: int, Names: dict):
         StepX, StepY = _Center(Step.get("ImageCenter"), File.name)
         Recipe.Add_Step(Number, Step.get("Title") or "", Step.get("Text") or "", Step.get("ImagePath"), StepX, StepY)
 
-    # adding all of the ingredients, the allergens are needed to keep the user safe, so a recipe without them is not shown
     Ingredients = _ReadJson(RecipeDir / "Ingredients.json")
     Allergens = _ReadJson(RecipeDir / "Allergen.json")
     Equipment = _ReadJson(RecipeDir / "Equipment.json", Required=False) or []
@@ -157,13 +154,13 @@ def ConvertRecipesIntoClass(_subProgressBar, RecipesDir=None):
             logging.error(Message)
             LoadErrors.append(Message)
             continue
-        except Exception as Error:  # something nobody thought of: still do not take the whole app down
+        except Exception as Error:
             Message = f"Recipe {Folder.name} was not loaded: {type(Error).__name__}: {Error}"
             logging.exception(Message)
             LoadErrors.append(Message)
             continue
 
-        if Recipe is None:  # DisplayRecipeInSearch is false
+        if Recipe is None:
             continue
         if Recipe.GetTotalSteps() == 0:
             logging.warning(f"Recipe {Recipe.get_name()!r} has no steps")

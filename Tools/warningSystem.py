@@ -10,7 +10,6 @@ import cv2
 import numpy as np
 
 
-# data types
 class SeverityLevel(IntEnum):
     INFO = 1
     WARNING = 2
@@ -23,10 +22,10 @@ class CookingWarning:
     Severity: SeverityLevel
     Title: str
     Message: str
-    Source: str  # "image", "timer", "step" or "recipe"
+    Source: str
     Confidence: float = 1.0
     SpokenMessage: str = ""
-    ShouldSpeak: bool = False  # True = send SpokenMessage to the voice
+    ShouldSpeak: bool = False
     FixedSentence: str = ""
     CreatedAt: float = field(default_factory=time.time)
 
@@ -35,19 +34,17 @@ class CookingWarning:
 class Detection:
     Name: str
     Confidence: float
-    AreaRatio: float  # 0..1, box size compared to the image
+    AreaRatio: float
 
 
-# hazards and messages
 @dataclass
 class HazardType:
-    Prompts: list  # YOLO-World text prompts
-    MinConfidence: float  # ignore detections below this
+    Prompts: list
+    MinConfidence: float
     Severity: SeverityLevel
-    IssueKey: Optional[str] = None  # its name in Issues, None = only the engine shows it
+    IssueKey: Optional[str] = None
 
 
-# the hazard table, used by Issues, CheckForIssues and WarningSystem
 HAZARDS = {
     "fire":           HazardType(["fire", "flames"],                                       0.25, SeverityLevel.CRITICAL, "fire"),
     "smoke":          HazardType(["smoke"],                                                0.25, SeverityLevel.WARNING, "smoke"),
@@ -59,9 +56,7 @@ HAZARDS = {
     "raw_food":       HazardType(["raw meat", "raw chicken", "raw egg"],                   0.40, SeverityLevel.INFO),
 }
 
-# code -> (title, screen text, spoken sentence). {Step}, {Food} etc get filled in later
 MESSAGES = {
-    # from the camera
     "fire": ("Fire!",
              "Flames detected. Turn off the heat now and cover the pan with a lid. Never use water on a grease fire.",
              "Fire! Turn off the heat and cover the pan with a lid. No water!"),
@@ -90,7 +85,6 @@ MESSAGES = {
                 "The oil looks like it is smoking or splattering. Lower the heat. If it ignites, cover the pan with a lid and never use water.",
                 "The oil is too hot. Lower the heat."),
 
-    # tips, only shown on screen
     "boiling_water": ("Boiling water",
                       "Boiling water and steam can scald. Lower food in gently, open lids away from your face and drain away from you.",
                       "Careful, boiling water."),
@@ -111,12 +105,10 @@ MESSAGES = {
                  "The oven and the tray are very hot, use oven gloves and open the door slowly.",
                  "Careful, hot oven."),
 
-    # raw food left out
     "raw_left_out": ("Raw food left out",
                      "Raw meat or eggs have been in view for over 2 hours. If they were not kept cold, it is safer to throw them away.",
                      "Raw food has been out for hours. Check if it is still safe."),
 
-    # allergens
     "allergen_recipe": ("Allergy alert",
                         "{Recipe} contains {Allergens}, which you marked as an allergy.",
                         "Allergy alert. This recipe contains {Allergens}."),
@@ -127,7 +119,6 @@ MESSAGES = {
                       "This step uses {Foods}, which can contain {Allergens}, one of your allergies.",
                       "Careful, this step has {Allergens}."),
 
-    # timers
     "timer_window": ("It can be ready",
                      "It can be ready now. Start checking {Step}.",
                      "It can be ready now. Start checking."),
@@ -146,26 +137,22 @@ MESSAGES = {
 }
 
 def _Size(Hazard: HazardType) -> str:
-    return "big" if Hazard.Severity >= SeverityLevel.WARNING else "small"  # "big" ones get spoken
+    return "big" if Hazard.Severity >= SeverityLevel.WARNING else "small"
 
 
-# the camera screen: name -> (size, message)
 Issues = {Hazard.IssueKey: (_Size(Hazard), MESSAGES[Code][1]) for Code, Hazard in HAZARDS.items() if Hazard.IssueKey}
 
-# these belong to one step, so they can show again in the next step
 _STEP_CODES = {"boiling_water", "hot_oil_pan", "knife", "hot_oven", "raw_food", "marinate_fridge", "allergen_step",
                "heat_check", "timer_window", "timer_done", "timer_overdue", "timer_unattended"}
 
-# these would be annoying if they came back every minute while the thing stays in view
 _DEFAULT_CODE_COOLDOWNS = {"boiling_water": 300, "raw_food": 600, "raw_left_out": 1800}
 
 
-# time in the step text ("for 1 to 2 hours", "After 10 minutes")
 _NUM = r"(\d+(?:\.\d+)?)"
 _UNIT = r"(seconds?|secs?|minutes?|mins?|hours?|hrs?)"
 _COMPOUND_RE = re.compile(rf"{_NUM}\s*(hours?|hrs?)\s*(?:and\s*)?{_NUM}\s*(minutes?|mins?)\b", re.IGNORECASE)
 _RANGE_RE = re.compile(rf"{_NUM}\s*(?:to|-|–|or)\s*{_NUM}\s*{_UNIT}\b", re.IGNORECASE)
-_SINGLE_RE = re.compile(rf"{_NUM}\s*-?\s*{_UNIT}\b", re.IGNORECASE)  # also catches "5-minute"
+_SINGLE_RE = re.compile(rf"{_NUM}\s*-?\s*{_UNIT}\b", re.IGNORECASE)
 _HEAT_RE = re.compile(r"\b(boil\w*|fry\w*|cook\w*|simmer\w*|bake\w*|baking|roast\w*|grill\w*|heat\w*|sear\w*|saut[eé]\w*|toast\w*)\b",
                       re.IGNORECASE)
 
@@ -182,7 +169,7 @@ def _UnitToSeconds(Unit: str) -> int:
 def ParseStepDuration(StepText: str) -> Optional[tuple]:
     """Returns (min, max) seconds written in the step or None. '1 to 2 hours' -> (3600, 7200)"""
     Found = _FindDuration(StepText)
-    return Found if Found and Found[1] > 0 else None  # "0 minutes" is not a timer
+    return Found if Found and Found[1] > 0 else None
 
 
 def _FindDuration(StepText: str) -> Optional[tuple]:
@@ -226,13 +213,12 @@ def StepUsesHeat(StepText: str) -> bool:
     return _HEAT_RE.search(StepText) is not None
 
 
-# tips from the words in a step
 _BOIL_RE = re.compile(r"\b(boil\w*|strain\w*|drain\w*|blanch\w*|scald\w*|steam\w*|hot (?:water|stock|broth|liquid))\b", re.IGNORECASE)
 _HOT_PAN_RE = re.compile(r"\b(fry\w*|deep[- ]fr\w*|saut[eé]\w*|sear\w*|burn\w*|skillet|wok|griddle|hot (?:pan|oil)|heat\w*\s+(?:the\s+)?pan)\b",
                          re.IGNORECASE)
 _KNIFE_RE = re.compile(r"\b(knife|knives|cut|cuts|cutting|chop\w*|slice\w*|slicing|dice\w*|dicing|mince\w*)\b", re.IGNORECASE)
 _OVEN_RE = re.compile(r"\b(oven|bake\w*|roast\w*|grill\w*|broil\w*)\b", re.IGNORECASE)
-_OIL_RE = re.compile(r"\boil\b", re.IGNORECASE)  # oil alone could be a dressing, so it also needs a heat word
+_OIL_RE = re.compile(r"\boil\b", re.IGNORECASE)
 _MARINADE_RE = re.compile(r"\bmarinad\w*|\bmarinat\w*", re.IGNORECASE)
 
 def FindStepDangers(StepText) -> list:
@@ -254,12 +240,10 @@ def IsDangerousStep(StepText) -> bool:
     return bool(FindStepDangers(StepText))
 
 
-# "once the egg is cooked" is about food that is already cooked
 _ALREADY_COOKED_RE = re.compile(r"\b(?:once|after|when)\s+(?:the\s+|your\s+)?(?:\w+\s+){0,2}"
                                 r"(?:is\s+|are\s+|has\s+been\s+|have\s+been\s+)?(?:fully\s+|completely\s+|thoroughly\s+)?"
                                 r"(?:cooked|done)\b", re.IGNORECASE)
 
-# name -> (regex, label, advice with the safe temperature)
 RAW_FOODS = {
     "chicken": (re.compile(r"\b(chicken|turkey|duck|poultry)\b(?!\s+(?:stock|broth|bouillon|soup))", re.IGNORECASE),
                 "raw chicken", "Cook it until it reaches 74°C (165°F) inside."),
@@ -278,17 +262,15 @@ def FindRawFoods(StepText: str) -> tuple:
         return "", ""
 
     Hits = [(Name, Label, Advice) for Name, (Pattern, Label, Advice) in RAW_FOODS.items() if Pattern.search(StepText)]
-    if any(Name == "ground meat" for Name, _, _ in Hits):  # "ground beef" should not also count as "beef"
+    if any(Name == "ground meat" for Name, _, _ in Hits):
         Hits = [Hit for Hit in Hits if Hit[0] != "meat or fish"]
     if not Hits:
         return "", ""
     return " and ".join(Hit[1] for Hit in Hits), " ".join(Hit[2] for Hit in Hits)
 
 
-# for the allergy picker in the ui
 KNOWN_ALLERGENS = ["milk", "egg", "peanut", "tree nut", "soy", "wheat", "gluten", "fish", "shellfish", "sesame"]
 
-# other names -> our names ("nuts" means two)
 _ALLERGEN_ALIASES = {
     "soya": ("soy",), "soybean": ("soy",), "soybeans": ("soy",),
     "dairy": ("milk",), "lactose": ("milk",),
@@ -298,8 +280,6 @@ _ALLERGEN_ALIASES = {
     "crustacean": ("shellfish",), "crustaceans": ("shellfish",),
 }
 
-# allergen -> words that usually mean the food has it, longest first
-# "flower" is there because our recipes spell flour like that, and most soy sauce has wheat
 _ALLERGEN_KEYWORDS = {
     "soy": ["soy sauce", "soy", "soybean", "tofu", "edamame", "miso", "tempeh"],
     "wheat": ["soy sauce", "wheat", "flour", "flower", "bread", "breadcrumb", "pasta", "noodle", "couscous", "cracker", "tortilla"],
@@ -313,7 +293,6 @@ _ALLERGEN_KEYWORDS = {
     "shellfish": ["shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster", "scallop"],
     "sesame": ["sesame", "tahini"],
 }
-# "peanut butter" and "coconut milk" are not dairy
 _ALLERGEN_IGNORE_AFTER = {
     "butter": ("peanut", "almond", "cashew", "nut", "cocoa", "shea", "apple"),
     "milk": ("coconut", "almond", "oat", "rice", "soy", "cashew"),
@@ -362,7 +341,6 @@ def FindAllergenFoods(Text: str, Allergens: set) -> dict:
     return Found
 
 
-# image helpers
 def _LoadImage(Image: Union[str, np.ndarray]) -> np.ndarray:
     """Takes a path or a BGR array (webcam frame) and gives back a BGR array."""
     if isinstance(Image, str):
@@ -411,7 +389,7 @@ def BuildYoloDetector(ModelPath: str = "yolov8x-worldv2.pt", Confidence: float =
     ingredientScanner reloads its model on every call, that would be too slow for a live loop.
     yolov8s-worldv2.pt is faster than the x model if it feels slow.
     """
-    from ultralytics import YOLO  # imported here so the rest still works without ultralytics
+    from ultralytics import YOLO
 
     Start = time.time()
     Model = YOLO(ModelPath)
@@ -473,7 +451,6 @@ def CheckForIssues(ImagePath) -> list:
 
 
 def GetWarningText(ImagePath) -> str:
-    # only the big issues get turned into text so the user isn't interrupted all the time
     return " ".join(Issues[Issue][1] for Issue, Size in CheckForIssues(ImagePath) if Size == "big")
 
 
@@ -510,18 +487,17 @@ class WarningSystem:
         self.CodeCooldownSeconds.update(CodeCooldownSeconds or {})
         self.DefaultHeatCheckSeconds = DefaultHeatCheckSeconds
         self.RawLeftOutSeconds = RawLeftOutSeconds
-        self.RawGapResetSeconds = 10 * 60  # not seen for 10 min = it was put away
+        self.RawGapResetSeconds = 10 * 60
         self.UserAllergens = _ExpandMany(UserAllergens or [])
         self.NaturalLanguageFn = NaturalLanguageFn
 
-        # colour check settings
-        self.HeuristicFireRatio = 0.02  # 2% of the picture looks like flames
-        self.HeuristicDarkIncrease = 0.12  # 12 points darker than at the start of the step
-        self.HeuristicConfirmFrames = 2  # frames in a row before it counts
+        self.HeuristicFireRatio = 0.02
+        self.HeuristicDarkIncrease = 0.12
+        self.HeuristicConfirmFrames = 2
 
-        self._LastEmitted = {}  # code -> (time, level)
-        self._Streaks = {}  # code -> how many frames in a row it triggered
-        self._Pending = []  # made by StartRecipe / StartStep, handed out by the next Update
+        self._LastEmitted = {}
+        self._Streaks = {}
+        self._Pending = []
         self._BaselineDark = None
         self._RawFirstSeen = None
         self._RawLastSeen = None
@@ -554,7 +530,6 @@ class WarningSystem:
             self._Pending.append(self._Make("allergen_recipe", SeverityLevel.CRITICAL, "recipe",
                                             Recipe=self._RecipeName, Allergens=", ".join(DeclaredHit)))
 
-        # Allergen.json can miss things, so look at the ingredient names too
         Inferred = {}
         for Item in Recipe.Get_Ingredients():
             for Allergen, Foods in FindAllergenFoods(Item.getIngredient(), self.UserAllergens - Declared).items():
@@ -582,8 +557,6 @@ class WarningSystem:
         self._StepStart = time.time() if Now is None else Now
         self._StepLabel = StepLabel or "this step"
         if LeadingWaitDuration(StepText) is not None:
-            # "After 10 minutes, ..." was already running since the last step, only a second time
-            # later in the sentence is a new timer
             self._Duration = ParseStepDuration(StepText.split(",", 1)[1]) if "," in StepText else None
         else:
             self._Duration = ParseStepDuration(StepText)
@@ -594,11 +567,9 @@ class WarningSystem:
         self._BaselineDark = None
         self._Streaks = {}
 
-        # drop tips from the old step that were never shown
         self._Pending = [W for W in self._Pending if W.Source != "step"]
         self._Pending += self._StepTips(StepText)
 
-        # new step, so its warnings can show again
         for Key in [K for K in self._LastEmitted if K in _STEP_CODES]:
             del self._LastEmitted[Key]
 
@@ -647,7 +618,6 @@ class WarningSystem:
         Elapsed = Now - self._StepStart
         Found = []
 
-        # (code, seconds, level)
         if self._Duration is not None:
             Low, High = self._Duration
             Plan = []
@@ -668,8 +638,6 @@ class WarningSystem:
                 self._FiredTimers.add(Code)
                 Found.append(self._Make(Code, Level, "timer"))
 
-        # if the app was asleep and passed several thresholds, keep only the worst one
-        # reversed, so the later one wins when they are equally bad
         if len(Found) > 1:
             Found = [max(reversed(Found), key=lambda W: W.Severity)]
         return Found
@@ -679,7 +647,6 @@ class WarningSystem:
         Bgr = _LoadImage(Image)
         Found = []
 
-        # ai detector
         if self.UseYolo and self.Detector is None:
             try:
                 self.Detector = GetDetector()
@@ -697,7 +664,6 @@ class WarningSystem:
         Found += self._WarningsFromDetections(Detections)
         FireByAi = any(W.Code == "fire" for W in Found)
 
-        # raw meat or eggs sitting in view for hours
         if any(W.Code == "raw_food" for W in Found):
             if self._RawLastSeen is None or Now - self._RawLastSeen > self.RawGapResetSeconds:
                 self._RawFirstSeen = Now
@@ -705,8 +671,6 @@ class WarningSystem:
             if Now - self._RawFirstSeen >= self.RawLeftOutSeconds:
                 Found.append(self._Make("raw_left_out", SeverityLevel.WARNING, "image"))
 
-        # colour checks as a backup. They stay at WARNING because they get fooled easily
-        # (orange carrots, black pan), only the detector may say "Fire!"
         FireRatio, DarkRatio = AnalyseColours(Bgr)
 
         if self._BaselineDark is None:
@@ -761,11 +725,10 @@ class WarningSystem:
                 LastTime, LastLevel = Last
                 Cooldown = self.CodeCooldownSeconds.get(Item.Code, self.CooldownSeconds[Item.Severity])
                 if Item.Severity <= LastLevel and Now - LastTime < Cooldown:
-                    continue  # said recently and not worse
+                    continue
             self._LastEmitted[Item.Code] = (Now, Item.Severity)
             Output.append(Item)
 
-        # only the worst warning may speak, so the app never talks over the cook
         for Item in Output:
             if Item.Severity >= self.SpeakFromLevel:
                 Item.ShouldSpeak = True
@@ -783,7 +746,6 @@ class WarningSystem:
                               Source=Source, Confidence=Confidence, FixedSentence=Spoken.format(**Values))
 
     def _SpokenSentence(self, Item: CookingWarning) -> str:
-        # CRITICAL + a language model: let it reword the sentence (short only)
         if Item.Severity == SeverityLevel.CRITICAL and self.NaturalLanguageFn is not None:
             Prompt = (f"You are a calm kitchen assistant. Problem: {Item.Title}. Required action: {Item.Message} "
                       f"Say it to the cook in ONE short imperative sentence (max 15 words). No emojis.")
@@ -797,7 +759,6 @@ class WarningSystem:
         return Item.FixedSentence
 
 
-# streamlit
 def RenderWarnings(Container, Warnings: list) -> None:
     """Shows the warnings in a streamlit container, worst first."""
     for Item in sorted(Warnings, key=lambda W: -int(W.Severity)):
@@ -810,7 +771,6 @@ def RenderWarnings(Container, Warnings: list) -> None:
             Container.info(Text, icon="💡")
 
 
-# quick demo: python Tools/warningSystem.py (fake clock and recipe, no model needed)
 if __name__ == "__main__":
     from types import SimpleNamespace
 

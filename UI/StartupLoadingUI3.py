@@ -27,6 +27,13 @@ except Exception:  # if the voice stack is missing, the cooking screen still wor
     logging.exception("voice assistant could not be loaded")
     VOICE_AVAILABLE = False
 
+
+def speak(text):
+    path = textToSpeech.TextToSpeech(text)
+    UserSettings.apply_volume(path)
+    textToSpeech.PlayAudio(path)
+
+
 # the spoken commands this screen understands
 # (labels must match the cases in quickSearch.infoExtraction)
 VOICE_INTENTS = [
@@ -179,12 +186,10 @@ def clean_text(text):
 
 
 def photo_key(photo):
-    # tells two uploads apart, also when both have the same file name (a phone names every photo the same)
     return getattr(photo, "file_id", None) or (photo.name, photo.size)
 
 
 def save_photo(photo):
-    # a file of its own for every upload: the name from the user is never used as a path, uploads can not overwrite each other
     suffix = os.path.splitext(os.path.basename(photo.name))[1].lower()
     if suffix not in (".jpg", ".jpeg", ".png"):
         suffix = ".jpg"
@@ -258,7 +263,7 @@ def check_for_danger():
                 if size == "big"
             ]
             if big:
-                textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
+                speak(" ".join(big))
         if photo:
             for issue, size in st.session_state.get("issues", []):
                 message = warningSystem.Issues[issue][1]
@@ -301,7 +306,6 @@ def search_recipes(AllRecipes, RecipeKeys):
     if not (query or have or avoid or have2):
         return list(RecipeKeys.keys()), []
 
-    # "eggs" and "omlet" are fixed to "egg" and "omelette", every word is searched on its own
     clean = searchRecipes.CleanSearchText(query, AllRecipes)
     if clean["Changes"]:
         st.caption(
@@ -335,7 +339,7 @@ def search_recipes(AllRecipes, RecipeKeys):
 def show_timers():
     for msg in timers.check_timers():
         st.toast(msg)
-        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(msg))
+        speak(msg)
     for TimerId, t in list(timers.Timers.items()):
         left = int(timers.time_left(TimerId))
         c1, c2, c3 = st.columns([3, 1, 1])
@@ -399,7 +403,7 @@ def watch_camera():
 
     big = [warningSystem.Issues[i][1] for i, size in issues if size == "big"]
     if big and big != st.session_state.get("last_warning"):
-        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(" ".join(big)))
+        speak(" ".join(big))
     st.session_state.last_warning = big
 
 
@@ -479,7 +483,6 @@ def needed_now(recipe, current):
 
 
 def open_settings():
-    # back to the settings page (microphone, speaker, camera)
     st.session_state.step = 1
 
 
@@ -492,7 +495,6 @@ def show_load_errors():
 
 
 def open_recipe(recipe_id):
-    # runs when "Open this recipe" is pressed, before the page runs again
     st.session_state.recipe_choice = st.session_state.AllRecipes[recipe_id].get_name()
 
 
@@ -519,10 +521,7 @@ def voice_panel():
     # turns the microphone on and shows what the assistant last heard
     if not VOICE_AVAILABLE:
         return
-    # open while the voice commands are on: a streamlit-webrtc widget that is drawn inside a closed expander stays 0 pixels high,
-    # then its START button can not be seen and the microphone never starts
     with st.expander("🎙️ Voice assistant", expanded=UserSettings.voice_commands_on()):
-        # the switch "Enable voice commands" of the User settings page decides: off = the wake word is not listened for
         if not UserSettings.voice_commands_on():
             try:
                 VDR.PassiveVoiceDetect_End()
@@ -539,7 +538,7 @@ def voice_panel():
         )
         try:
             VDR.SetInterests(VOICE_INTENTS)
-            VDR.RenderMicrophone(UserSettings.mic_constraint())  # the microphone of the settings page
+            VDR.RenderMicrophone(UserSettings.mic_constraint())
             VDR.PassiveVoiceDetect_Start()
         except Exception:
             logging.exception("the voice assistant could not start")
@@ -594,7 +593,7 @@ def process_voice_commands(AllRecipes, RecipeKeys):
             if info:
                 st.session_state.voice_help = str(info)
                 try:
-                    textToSpeech.PlayAudio(textToSpeech.TextToSpeech(str(info)))
+                    speak(str(info))
                 except Exception:
                     logging.exception("could not read the help out loud")
 
@@ -621,7 +620,6 @@ def cookbook_page():
         st.warning("No recipes match your search.")
         return
 
-    # a new search starts on the best match again
     if st.session_state.get("options_seen") != options:
         st.session_state.options_seen = options
         st.session_state.recipe_choice = options[0]
@@ -634,7 +632,6 @@ def cookbook_page():
     if st.session_state.get("recipe_choice") not in options:
         st.session_state.recipe_choice = options[0]
 
-    # the recipes of the search, best match first
     if (
         st.session_state.get("query")
         or st.session_state.get("have")
@@ -652,7 +649,6 @@ def cookbook_page():
                 "No recipe matches your search. These are all the recipes you can cook:"
             )
         shown = matched if matched else options
-        # only a real search has a "best match"; nothing found, or only allergies picked, is just a list
         RecipeResults.DisplayRecipes(
             [RecipeKeys[name] for name in shown],
             AllRecipes,
@@ -696,7 +692,7 @@ def cookbook_page():
     c1, c2, c3 = st.columns([2, 1, 1])
     if c1.button("🔊 Read current step aloud", disabled=total == 0):
         say = clean_text(get_step_text(recipe.Get_step(current)))
-        textToSpeech.PlayAudio(textToSpeech.TextToSpeech(say))
+        speak(say)
     minutes = c2.number_input("Minutes", 1, 180, 5, label_visibility="collapsed")
     if c3.button("⏱ Start timer"):
         timers.create_timer(minutes, "minutes", f"Step {current + 1}")

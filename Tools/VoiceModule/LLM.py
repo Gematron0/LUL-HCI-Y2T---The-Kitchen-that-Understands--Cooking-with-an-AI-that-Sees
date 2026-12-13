@@ -5,41 +5,40 @@ from tqdm import tqdm
 import convertRecipesIntoClass as RecepyClass
 
 
-def downlodeTextLLM():
+def _pull(Model: str) -> None:
+    """
+    Downloads an Ollama model, with a progress bar in the terminal.
+    It never raises: the app has to start also when Ollama is not installed or not running (the voice help just does not work then).
+    A stream does not turn httpx.ConnectError into ConnectionError (only normal requests do), so every error is caught here.
+    """
     Start = time.time()
-    logging.info("Installing text based LLM")
+    logging.info(f"Installing the Ollama model {Model}")
     try:
         progressbar = None
-        for chunk in ollama.pull("llama3.2", stream=True):
+        for chunk in ollama.pull(Model, stream=True):
             if total := chunk.get("total"):
                 progressbar = progressbar or tqdm(
                     total=total, unit="B", unit_scale=True
                 )
                 progressbar.update(chunk.get("completed", 0) - progressbar.n)
-    except ConnectionError:
+        if progressbar:
+            progressbar.close()
+    except Exception as Error:
         logging.error(
-            "Error: Ollama is not running. Please start it with 'ollama serve'."
+            f"Could not download the Ollama model {Model} ({type(Error).__name__}). "
+            "Install Ollama, start it with 'ollama serve' and restart the app."
         )
+        return
 
     logging.info(f"Compleat: {time.time() - Start}")
+
+
+def downlodeTextLLM():
+    _pull("llama3.2")
 
 
 def downlodeImageLLM():
-    Start = time.time()
-    logging.info("Installing immage based LLM")
-    try:
-        progressbar = None
-        for chunk in ollama.pull("qwen2.5vl", stream=True):
-            if total := chunk.get("total"):
-                progressbar = progressbar or tqdm(
-                    total=total, unit="B", unit_scale=True
-                )
-                progressbar.update(chunk.get("completed", 0) - progressbar.n)
-    except ConnectionError:
-        logging.error(
-            "Error: Ollama is not running. Please start it with 'ollama serve'."
-        )
-    logging.info(f"Compleat: {time.time() - Start}")
+    _pull("qwen2.5vl")
 
 
 # to the person that will be reading this code, yes i am lazy, and yes i didn't want to use a class
