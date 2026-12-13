@@ -18,7 +18,7 @@ import Tools.textToSpeech as textToSpeech
 import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 import UI.StartupLoadingUI as LoadingUI_page
-import UI.StartupLoadingUI2 as UI_page
+import UI.StartupLoadingUI3 as UI_page
 import UI.WarningPanel as WarningPanel
 import UI.RecipeResults as RecipeResults
 import UI.UserSettings as UserSettings
