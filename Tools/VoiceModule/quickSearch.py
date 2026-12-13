@@ -95,6 +95,39 @@ def infoExtraction(type, sentence: str):
 
             logging.info(f"Found allergens: {FoundItems}")
             return FoundItems
+            
+         case "List of ingredients":
+            FoundItems = set()
+            ingredients = getAllItems.getAllIngredient(
+                convertRecipesIntoClass.get_recipes()
+            )
+
+            for item in ingredients:
+                item = item.lower().strip()
+                # whole words, also accepts simple plurals ("eggs" finds "egg")
+                pattern = rf"(?<!\w){re.escape(item)}(?:s|es)?(?!\w)"
+
+                if re.search(pattern, CleanSentence):
+                    FoundItems.add(item)
+
+            logging.info(f"Found ingredients: {FoundItems}")
+            return FoundItems
+
+        case "List of kitchen equipment":
+            FoundItems = set()
+            equipment = getAllItems.getAllEquipment(
+                convertRecipesIntoClass.get_recipes()
+            )
+
+            for item in equipment:
+                item = item.lower().strip()
+                pattern = rf"(?<!\w){re.escape(item)}(?:s|es)?(?!\w)"
+
+                if re.search(pattern, CleanSentence):
+                    FoundItems.add(item)
+
+            logging.info(f"Found kitchen equipment: {FoundItems}")
+            return FoundItems
 
         case "Go back a step":
             return None
