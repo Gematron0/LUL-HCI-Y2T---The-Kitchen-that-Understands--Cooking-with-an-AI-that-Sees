@@ -861,9 +861,7 @@ def requirements_page():
     process_voice_commands_requirements(ingredients, allergens, equipment)
     voice_panel()
 
-    st.write(
-        "Choose the ingredients you already have, and tick any allergens you need to avoid."
-    )
+    st.write("Choose the ingredients you already have, and tick any allergens you need to avoid.")
 
     st.subheader("Ingredients I have")
     checkbox_grid("selected_ingredients", ingredients)
@@ -873,12 +871,8 @@ def requirements_page():
 
     # Allergens the user needs to avoid
     st.subheader("Allergens to avoid")
-    st.caption(
-        "Tick any allergens you need to avoid. Hover over a checkbox for more information."
-    )
-    helps = {
-        allergen: ALLERGEN_INFO.get(allergen.strip().lower()) for allergen in allergens
-    }
+    st.caption("Tick any allergens you need to avoid. Hover over a checkbox for more information.")
+    helps = {allergen: ALLERGEN_INFO.get(allergen.strip().lower()) for allergen in allergens}
     checkbox_grid("allergens", allergens, helps=helps)
 
     # Send selected allergies to the cookbook's allergy filter
@@ -897,7 +891,10 @@ def requirements_page():
         st.rerun()
 
     st.divider()
-    skip, nxt = st.columns(2)
+    back,skip, nxt = st.columns(3)
+    if back.button("Back",key="back-button"):
+        st.session_state.step=-1
+        st.rerun()
 
     if skip.button("Skip", key="back-button", type="tertiary"):
         st.session_state.avoid = []
