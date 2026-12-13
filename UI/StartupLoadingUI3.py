@@ -16,6 +16,7 @@ import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
+import UI.RecipeResults as RecipeResults
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
@@ -870,8 +871,8 @@ def main():
     add_css()
 
     if st.session_state.step == 0:
-        requirements_page()
-    elif st.session_state.step == 1:
         UserSettings.page(Current=1, Total=2)
+    elif st.session_state.step == 1:
+        requirements_page()
     elif st.session_state.step == 2:
-        cookbook_page()
+        RecipeResults._Demo()

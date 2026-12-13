@@ -72,9 +72,9 @@ def main():
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
     WarningTop = st.container()
 
-    UserSettings._Demo()
+    # UserSettings._Demo()
 
-    # UI_page.main()
+    UI_page.main()
     # RecipeResults._Demo()
     # UserSettings._Demo()
     # WarningPanel.Run(WarningTop)
