@@ -21,7 +21,7 @@ endif
 
 # Default target
 all: setup install-ollama start-ollama pull-model run
-docker_all: install-ollama start-ollama pull-model run
+docker_all: install-ollama start-ollama pull-model
 
 # 1. Create virtual environment and install Python requirements
 setup:
