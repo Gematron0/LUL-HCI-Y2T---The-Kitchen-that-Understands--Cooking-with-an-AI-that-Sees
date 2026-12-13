@@ -453,6 +453,18 @@ def latest_frame_path():
     return path
 
 
+def forget_vdr_image():
+    if not VOICE_AVAILABLE:
+        return
+    try:
+        VDR.clearCurrentImage()
+        vdr_path = os.path.join(tempfile.gettempdir(), "vdr_current.jpg")
+        if os.path.exists(vdr_path):
+            os.remove(vdr_path)
+    except Exception:
+        logging.exception("could not clear the voice assistant image")
+
+
 @st.fragment(run_every=5)
 def watch_camera():
     path = latest_frame_path()
@@ -533,8 +545,24 @@ def camera_panel(AllRecipes):
     else:
         with camera["lock"]:
             camera["frame"] = None
+        forget_vdr_image()
         st.caption(
             "Camera off. Press START to let the assistant see your cooking.")
+
+
+def show_step_image(step):
+    getter = getattr(step, "getImagePath", None)
+    if getter is None:
+        return
+    try:
+        path = getter() or ""
+    except Exception:
+        path = ""
+    if path and os.path.isfile(path):
+        try:
+            st.image(path, width="stretch")
+        except Exception:
+            logging.exception("could not show the step image")
 
 
 def steps_panel(recipe, current):
@@ -551,6 +579,7 @@ def steps_panel(recipe, current):
         warning = " ⚠️" if is_dangerous(text) else ""
         if i == current:
             st.info(f"**Step {i + 1}{warning}**  \n**{clean_text(text)}**")
+            show_step_image(recipe.Get_step(i))
         else:
             st.caption(f"Step {i + 1}{warning}: {clean_text(text)}")
 
