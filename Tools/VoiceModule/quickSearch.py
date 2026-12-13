@@ -58,7 +58,7 @@ def run(sentence: str) -> str:
     confidence = result["scores"][0]  # type: ignore
 
     logging.info(f"Intent: {top_intent} ({confidence:.2%})")
-    logging.debug(f"time: {time.time()-startTime}")
+    logging.debug(f"time: {time.time() - startTime}")
     return str(top_intent)
 
 
@@ -68,7 +68,6 @@ def infoExtraction(type, sentence: str):
     CleanSentence = re.sub(r"[^\w\s]", "", sentence.lower())
 
     match type:
-
         case None:
             return None
 
@@ -87,7 +86,7 @@ def infoExtraction(type, sentence: str):
                 pattern = rf"(?<!\w){re.escape(item)}(?!\w)"
 
                 logging.debug(
-                    f"Comparing allergen '{item}' " f"with sentence '{CleanSentence}'"
+                    f"Comparing allergen '{item}' with sentence '{CleanSentence}'"
                 )
 
                 if re.search(pattern, CleanSentence):
@@ -95,8 +94,8 @@ def infoExtraction(type, sentence: str):
 
             logging.info(f"Found allergens: {FoundItems}")
             return FoundItems
-            
-         case "List of ingredients":
+
+        case "List of ingredients":
             FoundItems = set()
             ingredients = getAllItems.getAllIngredient(
                 convertRecipesIntoClass.get_recipes()
@@ -154,7 +153,6 @@ def infoExtraction(type, sentence: str):
             return None
 
         case _:
-
             logging.warning(f"Unknown extraction type: {type}")
 
             return None

@@ -33,7 +33,7 @@ VOICE_INTENTS = [
     "Go forward a step",
     "List of allergens",
     "List of kitchen equipment",
-    "Listof ingredients",
+    "List of ingredients",
     "Select a recipe",
     "Needing help with the recepy",
 ]
@@ -276,7 +276,10 @@ def search_recipes(AllRecipes, RecipeKeys):
     if "camera_have" in st.session_state:
         st.session_state.have = st.session_state.pop("camera_have")
     scan_ingredients(AllRecipes)
-    with st.expander("Search recipes", expanded=bool(st.session_state.get("have") or st.session_state.get("have2"))):
+    with st.expander(
+        "Search recipes",
+        expanded=bool(st.session_state.get("have") or st.session_state.get("have2")),
+    ):
         query = st.text_input("Recipe name", placeholder="e.g. chicken", key="query")
         have = st.multiselect(
             "Ingredients I have",
@@ -322,7 +325,9 @@ def search_recipes(AllRecipes, RecipeKeys):
         for r in AllRecipes
         if not avoid_lower & {a.lower() for a in r.get_Allergies()}
     }
-    return [safe[i] for i in ids if i in safe], [safe[i] for i in match_ids if i in safe]
+    return [safe[i] for i in ids if i in safe], [
+        safe[i] for i in match_ids if i in safe
+    ]
 
 
 @st.fragment(run_every=1)
@@ -461,6 +466,7 @@ def needed_now(recipe, current):
     if equipment:
         st.caption("Equipment: " + ", ".join(equipment))
 
+
 def open_settings():
     # back to the settings page (microphone, speaker, camera)
     st.session_state.step = 1
@@ -591,7 +597,7 @@ def cookbook_page():
     if not options:
         st.warning("No recipes match your search.")
         return
-    
+
     # a new search starts on the best match again
     if st.session_state.get("options_seen") != options:
         st.session_state.options_seen = options
@@ -606,15 +612,29 @@ def cookbook_page():
         st.session_state.recipe_choice = options[0]
 
     # the recipes of the search, best match first
-    if st.session_state.get("query") or st.session_state.get("have") or st.session_state.get("avoid") or st.session_state.get("have2"):
+    if (
+        st.session_state.get("query")
+        or st.session_state.get("have")
+        or st.session_state.get("avoid")
+        or st.session_state.get("have2")
+    ):
         st.subheader("Search results")
-        searched = st.session_state.get("query") or st.session_state.get("have") or st.session_state.get("have2")
+        searched = (
+            st.session_state.get("query")
+            or st.session_state.get("have")
+            or st.session_state.get("have2")
+        )
         if searched and not matched:
-            st.info("No recipe matches your search. These are all the recipes you can cook:")
+            st.info(
+                "No recipe matches your search. These are all the recipes you can cook:"
+            )
         shown = matched if matched else options
         # only a real search has a "best match"; nothing found, or only allergies picked, is just a list
         RecipeResults.DisplayRecipes(
-            [RecipeKeys[name] for name in shown], AllRecipes, OnOpen=open_recipe, Ranked=bool(matched)
+            [RecipeKeys[name] for name in shown],
+            AllRecipes,
+            OnOpen=open_recipe,
+            Ranked=bool(matched),
         )
         st.divider()
 
@@ -670,7 +690,6 @@ def cookbook_page():
         if current < recipe.GetTotalSteps() - 1:
             st.session_state.recipe_step += 1
         st.rerun()
-
 
 
 # Page 0: ingredients, allergens and kitchen equipment
