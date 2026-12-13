@@ -9,7 +9,7 @@ import streamlit as st
 
 _ModelName = "yolov8x-worldv2.pt"
 _Model = None
-_ModelLock = threading.Lock()  # the model is shared, and set_classes + predict must not be mixed up between two scans
+_ModelLock = threading.Lock()
 
 
 @st.cache_resource(show_spinner=False)
@@ -36,7 +36,7 @@ def ImageToIngredientScanner(ImagePath, TargetIngredients) -> set:
     try:
         TargetIngredients = list(TargetIngredients)
     except TypeError:
-        pass  # not something to loop over: the check below gives the error
+        pass
 
     if not isinstance(TargetIngredients, list):
         logging.error(
@@ -48,7 +48,7 @@ def ImageToIngredientScanner(ImagePath, TargetIngredients) -> set:
         logging.error(f"ImagePath must be a str; got: {type(ImagePath)}")
         raise ValueError("ImagePath must be an str.")
 
-    if not TargetIngredients:  # nothing to look for (the model can not take an empty list)
+    if not TargetIngredients:
         return set()
 
     with _ModelLock:

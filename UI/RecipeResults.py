@@ -38,7 +38,7 @@ def GetRecipeInfo(Recipe) -> dict:
     """Reads everything we show out of one Recipes object."""
     Servings = Recipe.getNumberOfServings()
     if isinstance(Servings, bool) or not isinstance(Servings, (int, float)) or Servings <= 0:
-        Servings = None  # better to show nothing than "0 servings"
+        Servings = None
 
     Steps = []
     for Index in range(Recipe.GetTotalSteps()):
@@ -87,7 +87,6 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
 
     Picked, Hidden, Unknown, Seen = [], [], [], set()
     for RecipeID in RecipeIDs:
-        # only real numbers can be an ID (True would pass as 1 otherwise)
         if isinstance(RecipeID, bool) or not isinstance(RecipeID, int) or RecipeID not in ById:
             logging.warning(f"Skipped recipe ID that does not exist: {RecipeID!r}")
             Unknown.append(RecipeID)
@@ -191,7 +190,6 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
         st.info("No recipes found. Try other words or remove an allergy.")
         return None
 
-    # a new search starts with the first page again
     CountKey = f"{Key}-count"
     Signature = (tuple(RecipeIDs), tuple(sorted(str(Allergen).lower() for Allergen in AvoidAllergens)))
     if st.session_state.get(f"{Key}-signature") != Signature:
@@ -211,12 +209,11 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
     return Opened
 
 
-# quick demo with the real recipes and the real search: streamlit run UI/RecipeResults.py
 def _Demo() -> None:
     import sys
     from pathlib import Path
 
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so the project files can be imported
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import convertRecipesIntoClass
     import Tools.getAllItems as getAllItems
     import Tools.searchRecipes as searchRecipes

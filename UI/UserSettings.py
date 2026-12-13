@@ -10,16 +10,16 @@ import streamlit.components.v1 as components
 _Panel = components.declare_component("kitchen_devices", path=str(Path(__file__).parent / "device_panel"))
 
 DEFAULTS = {
-    "mic_id": "default",          # "default" = the system microphone
+    "mic_id": "default",
     "speaker_id": "default",
     "camera_id": "default",
-    "mic_label": "",              # the name of the device: the id can change between visits, the name stays
+    "mic_label": "",
     "speaker_label": "",
     "camera_label": "",
-    "mic_volume": 75,             # 0..100
+    "mic_volume": 75,
     "speaker_volume": 75,
     "assistant_volume": 80,
-    "voice_commands": False,
+    "voice_commands": True,
 }
 _Ids = ("mic_id", "speaker_id", "camera_id")
 _Labels = ("mic_label", "speaker_label", "camera_label")
@@ -81,8 +81,8 @@ def assistant_volume() -> float:
 def _DeviceConstraint(Key: str):
     Id = get_settings()[Key]
     if not isinstance(Id, str) or Id in ("", "default"):
-        return True  # no choice made = the default device of the browser
-    return {"deviceId": {"ideal": Id}}  # "ideal": if the device is gone, the browser takes another one instead of failing
+        return True
+    return {"deviceId": {"ideal": Id}}
 
 
 def mic_constraint():
@@ -96,7 +96,7 @@ def camera_constraint():
 
 
 def voice_commands_on() -> bool:
-    """True when the user switched "Enable voice commands" on in the settings (off until they do)."""
+    """True when the user switched "Enable voice commands" on in the settings (on until they switch it off)."""
     return get_settings()["voice_commands"] is True
 
 
@@ -115,7 +115,7 @@ def apply_volume(AudioPath: str, Volume=None) -> None:
         return
     Volume = min(1.0, max(0.0, float(Volume)))
     if Volume >= 1.0:
-        return  # nothing to change
+        return
 
     try:
         with wave.open(AudioPath, "rb") as Source:
@@ -171,7 +171,7 @@ def _Css() -> None:
     .section-title { display: flex; align-items: center; gap: 1rem; margin: 1.6rem 0 .6rem; font-weight: 700;
                      letter-spacing: .1em; text-transform: uppercase; }
     .section-title::before, .section-title::after { content: ""; flex: 1; border-top: 1px solid rgba(128, 128, 128, .55); }
-    .dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 1rem; }   /* 1rem cancels the margin Streamlit puts under text */
+    .dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 1rem; }
     .dots .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #31333f; }
     .dots .dot.on { background: #31333f; }
     .st-key-settings-back button, .st-key-settings-next button { border-radius: 999px; padding: .35rem 1.6rem; background: #fff;
@@ -180,7 +180,6 @@ def _Css() -> None:
     .st-key-settings-next button { border: 1px solid #1971c2 !important; color: #1971c2 !important; }
     .st-key-settings-back button:hover:not(:disabled) { background: #e03131 !important; color: #fff !important; }
     .st-key-settings-next button:hover:not(:disabled) { background: #1971c2 !important; color: #fff !important; }
-    /* the four footer items stay in one row, also on a phone (Streamlit would stack them) */
     .st-key-settings-footer [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem; }
     .st-key-settings-footer [data-testid="stColumn"] { min-width: 0 !important; }
     .st-key-settings-footer button { padding-left: .9rem; padding-right: .9rem; }
@@ -201,8 +200,6 @@ def _Advance() -> None:
 
 
 def _Footer(Current: int, Total: int, OnBack, OnNext, OnSkip) -> None:
-    # the keys start with "settings-" because the cookbook has its own "back-button" and "next-button":
-    # with the same key, pressing Next here also counted as pressing "Next step" there (the recipe opened on step 2)
     st.write("")
     with st.container(key="settings-footer"):
         Left, Middle, Skip, Next = st.columns([1.2, 3, 1, 1.2], vertical_alignment="center")
@@ -231,7 +228,6 @@ def page(Current: int = 1, Total: int = 3, OnBack=None, OnNext=None, OnSkip=None
     _Css()
     st.markdown('<h1 class="settings-title">User settings</h1>', unsafe_allow_html=True)
 
-    # what we already know goes back into the panel; the camera is never switched on by itself
     _Section("Microphone")
     Initial = {Key: Store["values"][Key] for Key in _AudioKeys} if Store["audio_seen"] else None
     _Take(Store, _Panel(mode="audio", initial=Initial, key="settings-audio", default=None), "audio")
@@ -243,7 +239,6 @@ def page(Current: int = 1, Total: int = 3, OnBack=None, OnNext=None, OnSkip=None
     _Footer(Current, Total, OnBack, OnNext, OnSkip)
 
 
-# look at the page alone: streamlit run UI/UserSettings.py
 def _Demo() -> None:
     st.set_page_config(page_title="User settings", layout="centered")
     page(Current=1, Total=3, OnNext=lambda: st.toast("Next"), OnSkip=lambda: st.toast("Skip"), OnBack=lambda: st.toast("Back"))

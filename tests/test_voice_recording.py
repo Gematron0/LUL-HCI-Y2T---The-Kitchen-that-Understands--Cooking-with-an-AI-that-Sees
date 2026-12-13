@@ -75,7 +75,7 @@ class VoiceRecordingTests(unittest.TestCase):
             callback = module.create_audio_callback(AlwaysDetectWakeWord())
             with (
                 patch.object(module, "vad", SpeechThenSilence()),
-                patch.object(module, "save_recording") as save_recording,
+                patch.object(module.ActiveVoiceDetect, "save_recording") as save_recording,
             ):
                 callback(self.make_frame(320 * 75))
                 self.assertEqual(module.get_assistant_mode(), "ACTIVE")

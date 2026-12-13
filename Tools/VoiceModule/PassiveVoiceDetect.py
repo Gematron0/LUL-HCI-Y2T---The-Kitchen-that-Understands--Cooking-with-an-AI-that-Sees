@@ -500,7 +500,6 @@ def PassiveVoiceDetect_End():
 
 # Create the audio callback only once per Streamlit session.
 def start_microphone(AudioConstraint=True):
-    # AudioConstraint: True = the default microphone, or {"deviceId": {"ideal": id}} for a chosen one (UserSettings.mic_constraint())
     logger.info("Rendering microphone WebRTC component")
 
     # Create the audio callback only once per Streamlit session.

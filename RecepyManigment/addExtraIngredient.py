@@ -21,7 +21,7 @@ def AddExtraIngredient():
             "ingredients.json", "r"
         ) as file:  # open json file that contains our Ingredients in read mode
             Ingredients_known = json.load(file)
-    except FileNotFoundError:  # no database yet: start an empty one
+    except FileNotFoundError:
         Ingredients_known = {}
     Ingredients_known.setdefault("product", {})
 
@@ -35,7 +35,7 @@ def AddExtraIngredient():
 
     for i in range(
         Ingredients_num
-    ):  # a loop to get Ingredient name and category (may change category part later), every ingredient is checked and added
+    ):
         Ingredient_name = input("Input ingredient name: ").strip()
         Ingredient_category = input("Input ingredient category: ").strip()
 
@@ -46,7 +46,7 @@ def AddExtraIngredient():
         if any(
             products["name"].casefold() == Ingredient_name.casefold()
             for products in Ingredients_known["product"].values()
-        ):  # compare values in json file and the one written, if it is already there it is not added again
+        ):
             print("Ingredient already exists")
             continue
 
@@ -64,5 +64,5 @@ def AddExtraIngredient():
         json.dump(Ingredients_known, file, indent=2)  # add the ingredient in json file
 
 
-if __name__ == "__main__":  # it only runs when the file is started, not when it is imported
+if __name__ == "__main__":
     AddExtraIngredient()
