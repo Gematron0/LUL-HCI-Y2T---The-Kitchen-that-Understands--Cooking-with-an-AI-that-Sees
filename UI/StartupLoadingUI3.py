@@ -611,6 +611,51 @@ def process_voice_commands(AllRecipes, RecipeKeys):
                     logging.exception("could not read the help out loud")
 
 
+def format_amount(value):
+    # 2.0 -> "2", 2.5 -> "2.5", 0.33 -> "0.33"
+    rounded = round(value, 2)
+    if abs(rounded - round(rounded)) < 1e-9:
+        return str(int(round(rounded)))
+    return f"{rounded:g}"
+
+
+def servings_panel(recipe):
+    # lets the user change the number of servings and scales the ingredients
+    ingredients = recipe.Get_Ingredients()
+    if not ingredients:
+        return
+
+    base = recipe.getNumberOfServings() or 1
+    if base <= 0:
+        base = 1
+
+    key = f"servings_{recipe.get_recipe_id()}"
+    servings = st.number_input(
+        "Servings",
+        min_value=1,
+        max_value=50,
+        value=int(base),
+        step=1,
+        key=key,
+    )
+    factor = servings / base
+
+    st.markdown("**INGREDIENTS**")
+    for ing in ingredients:
+        try:
+            name = ing.getIngredient()
+            amount = format_amount(ing.getQuantity() * factor)
+            unit = ing.getUnit()
+        except Exception:
+            logging.exception("could not read an ingredient")
+            continue
+        parts = [amount] + ([unit] if unit else []) + [name]
+        st.caption("- " + " ".join(parts))
+
+    if servings != base:
+        st.caption(f"Scaled from {int(base)} serving(s).")
+
+
 def cookbook_page():
     st.title("Your Cookbook")
     st.button("⚙ Settings", key="open-settings", on_click=open_settings)
@@ -695,6 +740,9 @@ def cookbook_page():
 
     st.divider()
     st.subheader(selected_recipe)
+
+    with st.expander("🍽️ Ingredients & servings", expanded=False):
+        servings_panel(recipe)
 
     left, right = st.columns([3, 2])
     with left:
