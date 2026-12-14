@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import Tools.searchRecipes as searchRecipes
 import Tools.getAllItems as getAllItems
 import Tools.timers as timers
@@ -19,6 +20,7 @@ import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
 import UI.RecipeResults as RecipeResults
 import UI.ShowRecepy as ShowRecepy
+import UI.AssistantPanel as AssistantPanel
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
@@ -45,6 +47,17 @@ VOICE_INTENTS = [
     "List of allergens",
     "List of kitchen equipment",
     "List of ingredients"
+]
+
+RESULTS_INTENTS = [
+    "Go back a step",
+    "Select a recipe"
+]
+
+COOKING_INTENTS = [
+    "Go back a step",
+    "Go forward a step",
+    "Needing help with the recepy"
 ]
 
 
@@ -502,53 +515,181 @@ def watch_camera():
     st.session_state.last_warning = big
 
 
-def camera_panel(AllRecipes):
+START_WAIT = 20
+PRIME_WAIT = 1
+
+
+def stream_wanted(name, wanted, playing):
+    """
+    Should the stream called name be asked to play? One that has not
+    started after START_WAIT seconds is not asked again until the person
+    presses "Try again", so a blocked microphone or camera does not start
+    over and over.
+    """
+    since = f"{name}_since"
+    gave_up = f"{name}_gave_up"
+    if not wanted:
+        st.session_state.pop(since, None)
+        st.session_state.pop(gave_up, None)
+        st.session_state.pop(f"{name}_prime", None)
+        return False
+    if playing:
+        st.session_state.pop(since, None)
+        return True
+    if st.session_state.get(gave_up):
+        return False
+    started = st.session_state.get(since)
+    if started is not None and time.monotonic() - started > START_WAIT:
+        st.session_state[gave_up] = True
+        return False
+    return True
+
+
+def stream_asked(name, asked, playing):
+    """Call it after the stream was drawn: the waiting starts only now."""
+    if asked and not playing:
+        st.session_state.setdefault(f"{name}_since", time.monotonic())
+
+
+def stream_start_later(name, asked):
+    """
+    A stream that was not on the page in the run before has to be drawn
+    as stopped first. When it is drawn as playing right away it never
+    connects. So the first run gives False and stream_prime_due says
+    when to run again.
+    """
+    drawn_now = st.session_state.setdefault("drawn_now", set())
+    fresh = name not in st.session_state.get("drawn_before", set())
+    drawn_now.add(name)
+    if fresh and asked:
+        st.session_state[f"{name}_prime"] = time.monotonic()
+        return False
+    return asked
+
+
+def stream_prime_due(name):
+    """True once, PRIME_WAIT seconds after a stream was drawn as stopped."""
+    armed = st.session_state.get(f"{name}_prime")
+    if armed is None or time.monotonic() - armed < PRIME_WAIT:
+        return False
+    del st.session_state[f"{name}_prime"]
+    return True
+
+
+def stream_overdue(name):
+    """True if the stream waited START_WAIT seconds and nobody noticed."""
+    started = st.session_state.get(f"{name}_since")
+    if started is None or st.session_state.get(f"{name}_gave_up"):
+        return False
+    return time.monotonic() - started > START_WAIT
+
+
+def toggle_stream(name, default):
+    """on_click of the buttons that switch the microphone or the camera."""
+    if st.session_state.get(f"{name}_gave_up"):
+        st.session_state[f"{name}_gave_up"] = False
+        st.session_state.pop(f"{name}_since", None)
+        st.session_state[name] = True
+        return
+    st.session_state[name] = not st.session_state.get(name, default)
+
+
+@st.fragment(run_every=1)
+def start_watcher(name):
+    if stream_overdue(name) or stream_prime_due(name):
+        st.rerun()
+
+
+def scan_camera_ingredients(AllRecipes):
+    path = latest_frame_path()
+    if not path:
+        return
+    options = getAllItems.getAllIngredient(AllRecipes)
+    try:
+        found = ingredientScanner.ImageToIngredientScanner(path, options)
+    except Exception:
+        logging.exception("scanning the camera picture failed")
+        found = None
+    finally:
+        delete_photo(path)
+    if found is None:
+        st.error("The scan did not work, please try again.")
+    else:
+        st.session_state.camera_have = sorted(found & options)
+        st.rerun()
+
+
+def camera_panel(AllRecipes, Scan=True, Container=None):
+    """The camera card, in the sidebar unless Container is given."""
     camera = get_camera()
+    name = "assistant_camera"
 
     def on_frame(frame):
         with camera["lock"]:
             camera["frame"] = frame.to_ndarray(format="bgr24")
         return frame
 
-    live = webrtc_streamer(
-        key="live-camera",
-        mode=WebRtcMode.SENDRECV,
-        video_frame_callback=on_frame,
-        media_stream_constraints={
-            "video": UserSettings.camera_constraint(), "audio": False},
-        rtc_configuration={"iceServers": [
-            {"urls": ["stun:stun.l.google.com:19302"]}]},
-    )
+    with (st.sidebar if Container is None else Container):
+        AssistantPanel.Css()
+        with st.container(key="assistant-camera"):
+            AssistantPanel.Title("📷", "Kitchen camera")
+            wanted = st.session_state.get(name, False)
+            asked = stream_wanted(
+                name, wanted, st.session_state.get(f"{name}_playing", False))
+            asked = stream_start_later(name, asked)
+            live = webrtc_streamer(
+                key="live-camera",
+                mode=WebRtcMode.SENDRECV,
+                video_frame_callback=on_frame,
+                media_stream_constraints={
+                    "video": UserSettings.camera_constraint(),
+                    "audio": False},
+                desired_playing_state=asked,
+                media_toggle_controls=False,
+                rtc_configuration={"iceServers": [
+                    {"urls": ["stun:stun.l.google.com:19302"]}]},
+            )
+            playing = bool(live.state.playing)
+            st.session_state[f"{name}_playing"] = playing
+            stream_asked(name, asked, playing)
+            gave_up = st.session_state.get(f"{name}_gave_up", False)
 
-    if live.state.playing:
-        st.markdown(
-            '<span class="camera-on">🔴 Camera on</span> · nothing is saved',
-            unsafe_allow_html=True,
-        )
-        if st.button("📷 Scan ingredients from camera"):
-            path = latest_frame_path()
-            if path:
-                options = getAllItems.getAllIngredient(AllRecipes)
-                try:
-                    found = ingredientScanner.ImageToIngredientScanner(
-                        path, options)
-                except Exception:
-                    logging.exception("scanning the camera picture failed")
-                    found = None
-                finally:
-                    delete_photo(path)
-                if found is None:
-                    st.error("The scan did not work, please try again.")
-                else:
-                    st.session_state.camera_have = sorted(found & options)
-                    st.rerun()
-        watch_camera()
-    else:
-        with camera["lock"]:
-            camera["frame"] = None
-        forget_vdr_image()
-        st.caption(
-            "Camera off. Press START to let the assistant see your cooking.")
+            if playing:
+                AssistantPanel.Pill("Camera on", "hot")
+                AssistantPanel.Hint("Nothing is saved or recorded.")
+            elif gave_up:
+                AssistantPanel.Pill("Camera not available", "bad")
+                AssistantPanel.Hint(
+                    "Allow the camera in your browser, then try again.")
+            elif wanted:
+                AssistantPanel.Pill("Starting the camera...", "wait")
+            else:
+                AssistantPanel.Pill("Camera off", "off")
+                AssistantPanel.Hint(
+                    "Turn it on to let the assistant see your cooking.")
+
+            if gave_up:
+                label = "Try again"
+            else:
+                label = "Turn camera off" if wanted else "Turn camera on"
+            st.button(
+                label,
+                key="assistant-camera-toggle",
+                on_click=toggle_stream,
+                args=(name, False),
+                use_container_width=True,
+            )
+
+            if playing:
+                if Scan and st.button("📷 Scan ingredients from camera"):
+                    scan_camera_ingredients(AllRecipes)
+                watch_camera()
+            else:
+                with camera["lock"]:
+                    camera["frame"] = None
+                forget_vdr_image()
+                if asked or f"{name}_prime" in st.session_state:
+                    start_watcher(name)
 
 
 def show_step_image(step):
@@ -632,42 +773,112 @@ def voice_listener():
             heard = True
     except Exception:
         logging.exception("reading a voice command failed")
-    if heard:
+    text, tone = assistant_state()
+    AssistantPanel.Pill(text, tone)
+    name = "assistant_listening"
+    if heard or stream_overdue(name) or stream_prime_due(name):
         st.rerun()
 
 
-def voice_panel():
-    # turns the microphone on and shows what the assistant last heard
+def go_to_settings():
+    st.session_state.step = 0
+
+
+def assistant_state():
+    """(text, tone) of the status label on top of the assistant card."""
+    name = "assistant_listening"
+    if not UserSettings.voice_commands_on():
+        return "Voice commands are off", "off"
+    if not st.session_state.get(name, True):
+        return "Paused", "off"
+    if st.session_state.get(f"{name}_gave_up"):
+        return "No microphone signal", "bad"
+    if not st.session_state.get(f"{name}_playing"):
+        return "Starting the microphone...", "wait"
+    try:
+        mode = VDR.GetAssistantMode()
+    except Exception:
+        mode = "PASSIVE"
+    if mode == "ACTIVE":
+        return "Listening to you...", "hot"
+    return 'Say "Hey cookbook"', "ok"
+
+
+def voice_panel(Intents=None, Hint=""):
+    """
+    The assistant card in the sidebar. The microphone goes to the VDR,
+    it starts by itself while voice commands are on and the person can
+    pause it with the button of the card.
+    """
     if not VOICE_AVAILABLE:
         return
-    with st.expander("🎙️ Voice assistant", expanded=UserSettings.voice_commands_on()):
-        if not UserSettings.voice_commands_on():
+    name = "assistant_listening"
+    with st.sidebar:
+        AssistantPanel.Css()
+        with st.container(key="assistant-voice"):
+            AssistantPanel.Title("🎙", "Kitchen assistant")
+            on = UserSettings.voice_commands_on()
+            wanted = on and st.session_state.get(name, True)
+            asked = stream_wanted(
+                name, wanted, st.session_state.get(f"{name}_playing", False))
+            if on:
+                asked = stream_start_later(name, asked)
+            playing = False
             try:
-                VDR.PassiveVoiceDetect_End()
+                if on:
+                    VDR.SetInterests(Intents or VOICE_INTENTS)
+                    live = VDR.RenderMicrophone(
+                        UserSettings.mic_constraint(), Listening=asked)
+                    playing = bool(live is not None and live.state.playing)
+                if wanted:
+                    VDR.PassiveVoiceDetect_Start()
+                else:
+                    VDR.PassiveVoiceDetect_End()
             except Exception:
-                logging.exception("could not stop the voice assistant")
-            st.caption(
-                "Voice commands are off. Turn them on in ⚙ Settings (Microphone → Enable voice commands)."
-            )
-            return
-        st.caption(
-            'Say the wake word, then a command: "go back a step", '
-            '"go forward a step", "I\'m allergic to ...", '
-            '"open the ... recipe", or ask for help.'
-        )
-        try:
-            VDR.SetInterests(VOICE_INTENTS)
-            VDR.RenderMicrophone(UserSettings.mic_constraint())
-            VDR.PassiveVoiceDetect_Start()
-        except Exception:
-            logging.exception("the voice assistant could not start")
-            st.caption("Voice commands are not available right now.")
-            return
-        if st.session_state.get("voice_last"):
-            st.caption("Last command: " + st.session_state.voice_last)
-        if st.session_state.get("voice_help"):
-            st.info(st.session_state.voice_help)
-        voice_listener()
+                logging.exception("the voice assistant could not start")
+                st.session_state.get("drawn_now", set()).discard(name)
+                st.caption("Voice commands are not available right now.")
+                return
+            st.session_state[f"{name}_playing"] = playing
+            stream_asked(name, asked, playing)
+            voice_listener()
+
+            if on:
+                gave_up = st.session_state.get(f"{name}_gave_up", False)
+                if gave_up:
+                    label = "Try again"
+                else:
+                    label = "Pause listening" if wanted else "Start listening"
+                st.button(
+                    label,
+                    key="assistant-toggle",
+                    on_click=toggle_stream,
+                    args=(name, True),
+                    use_container_width=True,
+                )
+                if gave_up:
+                    AssistantPanel.Hint(
+                        "Allow the microphone in your browser, "
+                        "then try again.")
+                elif Hint:
+                    AssistantPanel.Hint(Hint)
+            else:
+                AssistantPanel.Hint(
+                    "Switch voice commands on in the settings "
+                    "(Microphone, Enable voice commands).")
+                st.button(
+                    "Open settings",
+                    key="assistant-settings",
+                    on_click=go_to_settings,
+                    use_container_width=True,
+                )
+
+            if st.session_state.get("voice_last"):
+                AssistantPanel.Bubble(
+                    st.session_state.voice_last, "Last command")
+            if st.session_state.get("voice_help"):
+                AssistantPanel.Bubble(
+                    st.session_state.voice_help, "Assistant")
 
 
 def process_voice_commands(AllRecipes, RecipeKeys):
@@ -981,6 +1192,9 @@ def process_voice_commands_requirements(ingredients, allergens, equipment):
         elif intent == "Go forward a step":
             st.session_state.voice_go_next = True
 
+        elif intent == "Go back a step":
+            st.session_state.voice_go_back = True
+
 
 def requirements_page():
     st.title("Ingredients and Allergen Requirements")
@@ -988,7 +1202,14 @@ def requirements_page():
 
     # act on anything the user said out loud, then show the microphone
     process_voice_commands_requirements(ingredients, allergens, equipment)
-    voice_panel()
+    if st.session_state.pop("voice_go_back", False):
+        st.session_state.step = max(0, st.session_state.step - 1)
+        st.rerun()
+    voice_panel(
+        VOICE_INTENTS,
+        'Try: "I have rice and eggs", "I am allergic to milk", '
+        '"go forward a step".',
+    )
 
     st.write(
         "Choose the ingredients you already have, and tick any allergens you need to avoid.")
@@ -1028,16 +1249,163 @@ def requirements_page():
         st.session_state.step -= 1
         st.rerun()
 
-    if skip.button("Skip", key="skip-button", type="tertiary"):
-        st.session_state.avoid = []
-        st.session_state.have = []
-        st.session_state.have2 = []
-        next_page()
-        st.rerun()
+    skip.button(
+        "Skip",
+        key="skip-button",
+        type="tertiary",
+        on_click=skip_requirements,
+    )
 
     if nxt.button("Next", key="next-button"):
         next_page()
         st.rerun()
+
+
+def skip_requirements():
+    """
+    on_click of Skip: forget every tick of this page and go on, so the
+    results are not filtered and Back shows an empty page.
+    """
+    for store in ("selected_ingredients", "allergens", "equipment"):
+        st.session_state[store] = set()
+        for key in list(st.session_state.keys()):
+            if key.startswith(f"{store}_"):
+                st.session_state[key] = False
+    st.session_state.have = []
+    st.session_state.avoid = []
+    st.session_state.have2 = []
+    next_page()
+
+
+def find_recipe(recipe_id):
+    for recipe in convertRecipesIntoClass.get_recipes():
+        if recipe.get_recipe_id() == recipe_id:
+            return recipe
+    return None
+
+
+def process_voice_commands_results():
+    """Spoken commands of the results page, applied before it is drawn."""
+    commands = st.session_state.pop("voice_queue", [])
+    names = st.session_state.get("RecipeKeys", {})
+    for intent, info in commands:
+        logging.info("voice command (results page): %s -> %s", intent, info)
+        st.session_state.voice_last = intent
+        if intent == "Go back a step":
+            st.session_state.step = 1
+        elif intent == "Select a recipe" and info in names:
+            st.session_state.recipeID = names[info]
+            st.session_state.step = 3
+
+
+def results_back_button():
+    st.divider()
+    back_col, _ = st.columns([1, 8])
+    with back_col:
+        st.button(
+            "< Back",
+            key="results-back",
+            use_container_width=True,
+            on_click=ShowRecepy.GoBackOneStep,
+        )
+
+
+def results_page():
+    process_voice_commands_results()
+    if st.session_state.step != 2:
+        st.rerun()
+    voice_panel(
+        RESULTS_INTENTS,
+        'Try: "open the omelette recipe" or "go back a step".',
+    )
+
+    Opened = RecipeResults._Demo()
+
+    if Opened is not None:
+        st.session_state.recipeID = Opened
+        st.session_state.step = 3
+        st.rerun()
+
+    results_back_button()
+
+
+def process_voice_commands_cooking(recipe):
+    """Spoken commands of the cooking page, applied before it is drawn."""
+    commands = st.session_state.pop("voice_queue", [])
+    recipe_id = recipe.get_recipe_id()
+    confirmed = f"recipe_{recipe_id}_servings_confirmed"
+    step_key = f"recipe_{recipe_id}_current_step"
+    last = max(recipe.GetTotalSteps() - 1, 0)
+    for intent, info in commands:
+        logging.info("voice command (cooking page): %s -> %s", intent, info)
+        st.session_state.voice_last = intent
+        current = st.session_state.get(step_key, 0)
+
+        if intent == "Go back a step":
+            if not st.session_state.get(confirmed):
+                st.session_state.step = 2
+            elif current == 0:
+                st.session_state[confirmed] = False
+            else:
+                st.session_state[step_key] = current - 1
+
+        elif intent == "Go forward a step":
+            if st.session_state.get(confirmed):
+                st.session_state[step_key] = min(last, current + 1)
+            else:
+                st.session_state[confirmed] = True
+                st.session_state[step_key] = 0
+
+        elif intent == "Needing help with the recepy" and info:
+            st.session_state.voice_help = str(info)
+            try:
+                speak(str(info))
+            except Exception:
+                logging.exception("could not read the help out loud")
+
+
+def tell_vdr_the_step(recipe):
+    """Lets the voice assistant know the recipe and step, for its help."""
+    if not VOICE_AVAILABLE:
+        return
+    step_key = f"recipe_{recipe.get_recipe_id()}_current_step"
+    current = st.session_state.get(step_key, 0)
+    try:
+        VDR.setRecepeyAndStep(recipe.get_recipe_id(), current)
+    except Exception:
+        logging.exception("could not set the voice assistant recipe context")
+    st.session_state.cooking_context = True
+
+
+def leave_cooking_page():
+    """Switches the camera off and clears what the VDR knows about it."""
+    if not st.session_state.pop("cooking_context", False):
+        return
+    st.session_state.assistant_camera = False
+    forget_vdr_image()
+    if VOICE_AVAILABLE:
+        try:
+            VDR.clearRecepeyAndStep()
+        except Exception:
+            logging.exception("could not clear the voice assistant context")
+
+
+def cooking_page():
+    recipe = find_recipe(st.session_state.recipeID)
+    if recipe is None:
+        ShowRecepy.DisplayUI(st.session_state.recipeID)
+        return
+
+    process_voice_commands_cooking(recipe)
+    if st.session_state.step != 3:
+        st.rerun()
+    voice_panel(
+        COOKING_INTENTS,
+        'Try: "go forward a step", "go back a step" or ask for help.',
+    )
+    camera_panel(st.session_state.AllRecipes, Scan=False)
+    tell_vdr_the_step(recipe)
+    ShowRecepy.DisplayUI(st.session_state.recipeID)
 
 
 def main():
@@ -1050,6 +1418,12 @@ def main():
 
     add_css()
 
+    st.session_state.drawn_before = st.session_state.get("drawn_now", set())
+    st.session_state.drawn_now = set()
+
+    if st.session_state.step != 3:
+        leave_cooking_page()
+
     if st.session_state.step == 0:
         UserSettings.page(Current=1, Total=2)
 
@@ -1057,12 +1431,7 @@ def main():
         requirements_page()
 
     elif st.session_state.step == 2:
-        Opened = RecipeResults._Demo()
-
-        if Opened is not None:
-            st.session_state.recipeID = Opened
-            st.session_state.step = 3
-            st.rerun()
+        results_page()
 
     elif st.session_state.step == 3:
-        ShowRecepy.DisplayUI(st.session_state.recipeID)
+        cooking_page()
