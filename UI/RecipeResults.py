@@ -60,6 +60,12 @@ def GetRecipeInfo(Recipe) -> dict:
     }
 
 
+def FindAllergens(Recipe, AvoidAllergens: Iterable = ()) -> list:
+    """The allergens of the recipe that the user avoids, like ["Milk"], an empty list if the recipe is safe."""
+    Avoid = {str(Allergen).lower() for Allergen in AvoidAllergens}
+    return [str(Allergen) for Allergen in Recipe.get_Allergies() if str(Allergen).lower() in Avoid]
+
+
 def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple:
     """
     Turns the list of IDs into Recipes objects, in the same order (i[0] is the best match).
@@ -86,7 +92,6 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
             f"AvoidAllergens must be a list of str; got: {type(AvoidAllergens)}")
         raise ValueError("AvoidAllergens must be a list of str.")
 
-    Avoid = {str(Allergen).lower() for Allergen in AvoidAllergens}
     ById = {Recipe.get_recipe_id(): Recipe for Recipe in RecipesClass}
 
     Picked, Hidden, Unknown, Seen = [], [], [], set()
@@ -102,7 +107,7 @@ def PickRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = ()) -> tuple
         Seen.add(RecipeID)
 
         Recipe = ById[RecipeID]
-        if Avoid & {str(Allergen).lower() for Allergen in Recipe.get_Allergies()}:
+        if FindAllergens(Recipe, AvoidAllergens):
             logging.debug(
                 f"Hidden {Recipe.get_name()}, it has an allergen the user avoids")
             Hidden.append(Recipe)
@@ -198,7 +203,10 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
             f"Hidden because of your allergies: {', '.join(Recipe.get_name() for Recipe in Hidden)}")
 
     if not Picked:
-        st.info("No recipes found. Try other words or remove an allergy.")
+        if Hidden:
+            st.info("Every recipe has an allergen you chose to avoid, so none can be shown.")
+        else:
+            st.info("No recipes found. Try other words.")
         return None
 
     CountKey = f"{Key}-count"
@@ -247,21 +255,32 @@ def _Demo() -> Optional[int]:
     Have2 = st.multiselect("Equipment needed", sorted(
         getAllItems.getAllEquipment(AllRecipes)), key="have2")
 
+    Clean = searchRecipes.CleanSearchText(Query, AllRecipes)
+    if Clean["Changes"]:
+        st.caption(
+            "Searching for: " + ", ".join(sorted(Clean["Text"])) +
+            " (fixed " + ", ".join(f'"{Old}"' for Old in Clean["Changes"]) + ")"
+        )
+
     Search = {
-        "Text": {Query} if Query else set(),
-        "Ingredient": set(Have),
+        "Text": Clean["Text"],
+        "Ingredient": set(Have) | Clean["Ingredient"],
         "Allergen": set(Avoid),
         "Equipment": set(Have2)
     }
 
     IDs = searchRecipes.searchRecipes(Search, AllRecipes)
+    Matches = searchRecipes.findMatches(Search, AllRecipes)
+
+    if (Search["Text"] or Search["Ingredient"] or Search["Equipment"]) and not Matches:
+        st.info("No recipe matches your search. The other recipes are shown below.")
 
     Opened = DisplayRecipes(
         IDs,
         AllRecipes,
         AvoidAllergens=Avoid,
         MaxResults=3,
-        Ranked=bool(Query or Have or Avoid or Have2)
+        Ranked=bool(Matches)
     )
 
     return Opened
