@@ -1285,18 +1285,49 @@ def find_recipe(recipe_id):
     return None
 
 
+def avoided_allergens():
+    return tuple(sorted(st.session_state.get("avoid", [])))
+
+
+def allergens_to_avoid(recipe_id):
+    """The allergens of a recipe that the user avoids, [] if it is safe."""
+    recipe = find_recipe(recipe_id)
+    if recipe is None:
+        return []
+    return RecipeResults.FindAllergens(recipe, avoided_allergens())
+
+
+def refuse_recipe(name, allergens):
+    """Tells the user why a spoken recipe is not opened."""
+    notice = (
+        f"{name} was not opened: it has {', '.join(allergens)}, "
+        "which you chose to avoid."
+    )
+    st.session_state.results_notice = (notice, avoided_allergens())
+    try:
+        speak(notice)
+    except Exception:
+        logging.exception("could not read the allergy notice out loud")
+
+
 def process_voice_commands_results():
     """Spoken commands of the results page, applied before it is drawn."""
     commands = st.session_state.pop("voice_queue", [])
     names = st.session_state.get("RecipeKeys", {})
+    if commands:
+        st.session_state.pop("results_notice", None)
     for intent, info in commands:
         logging.info("voice command (results page): %s -> %s", intent, info)
         st.session_state.voice_last = intent
         if intent == "Go back a step":
             st.session_state.step = 1
         elif intent == "Select a recipe" and info in names:
-            st.session_state.recipeID = names[info]
-            st.session_state.step = 3
+            allergens = allergens_to_avoid(names[info])
+            if allergens:
+                refuse_recipe(info, allergens)
+            else:
+                st.session_state.recipeID = names[info]
+                st.session_state.step = 3
 
 
 def results_back_button():
@@ -1317,12 +1348,17 @@ def results_page():
         st.rerun()
     voice_panel(
         RESULTS_INTENTS,
-        'Try: "open the omelette recipe" or "go back a step".',
+        'Try: "open" and the name of a recipe, or "go back a step".',
     )
+
+    notice = st.session_state.get("results_notice")
+    if notice and notice[1] == avoided_allergens():
+        st.warning(notice[0])
 
     Opened = RecipeResults._Demo()
 
     if Opened is not None:
+        st.session_state.pop("results_notice", None)
         st.session_state.recipeID = Opened
         st.session_state.step = 3
         st.rerun()
@@ -1409,6 +1445,15 @@ def cooking_page():
     ShowRecepy.DisplayUI(st.session_state.recipeID)
 
 
+def keep_filters():
+    """Keeps the filters of the results page while another page is shown."""
+    if st.session_state.get("step") == 2:
+        return
+    for key in ("have", "avoid", "have2"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
 def main():
 
     if "step" not in st.session_state:
@@ -1418,9 +1463,13 @@ def main():
         st.session_state.recipeID = None
 
     add_css()
+    keep_filters()
 
     st.session_state.drawn_before = st.session_state.get("drawn_now", set())
     st.session_state.drawn_now = set()
+
+    if st.session_state.step != 2:
+        st.session_state.pop("results_notice", None)
 
     if st.session_state.step != 3:
         leave_cooking_page()
