@@ -19,8 +19,18 @@ def PassiveVoiceDetect_End():
     PVD.PassiveVoiceDetect_End()
 
 
-def RenderMicrophone(AudioConstraint=True):
-    PVD.start_microphone(AudioConstraint)
+def RenderMicrophone(AudioConstraint=True, Listening=None):
+    """
+    Draws the microphone and gives back its context (.state.playing).
+    Listening None: the component has its own START / STOP buttons.
+    Listening True or False: the caller starts and stops the microphone.
+    """
+    return PVD.start_microphone(AudioConstraint, Listening)
+
+
+def GetAssistantMode() -> str:
+    """STOPPED, PASSIVE (waits for the wake word) or ACTIVE (hears it)."""
+    return PVD.get_assistant_mode()
 
 
 def ActiveVoiceDetect_Start():

@@ -503,7 +503,13 @@ def PassiveVoiceDetect_End():
 # Create the audio callback only once per Streamlit session.
 
 
-def start_microphone(AudioConstraint=True):
+def start_microphone(AudioConstraint=True, Listening=None):
+    """
+    Draws the microphone component and gives back its context.
+    Listening None: the component shows its own START / STOP buttons.
+    Listening True or False: no buttons are shown, the caller starts and
+    stops the microphone with this value.
+    """
     logger.info("Rendering microphone WebRTC component")
 
     # Create the audio callback only once per Streamlit session.
@@ -525,6 +531,7 @@ def start_microphone(AudioConstraint=True):
             "audio": AudioConstraint,
             "video": False
         },
+        desired_playing_state=Listening,
         async_processing=True
     )
 

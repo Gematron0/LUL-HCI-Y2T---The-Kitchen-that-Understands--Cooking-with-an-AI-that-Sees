@@ -71,8 +71,6 @@ def DisplayUI(recipeID):
             DisplayServingSelection(recipe, recipeID)
             return
 
-        VDR.RenderMicrophone()
-
         # NORMAL RECIPE INSTRUCTIONS
         st.title(recipe.get_name())
 
