@@ -102,9 +102,9 @@ def DisplayUI(recipeID):
                 key=f"prev_{recipeID}",
                 type="primary",
                 use_container_width=True,
-                disabled=current_index == 0,
+                disabled=False,
                 on_click=ChangeStep,
-                args=(step_key, -1, total_steps)
+                args=(step_key, -1, total_steps, recipeID)
             )
 
         with middle:
@@ -129,9 +129,8 @@ def DisplayUI(recipeID):
                 use_container_width=True,
                 disabled=current_index >= total_steps - 1,
                 on_click=ChangeStep,
-                args=(step_key, 1, total_steps)
+                args=(step_key, 1, total_steps, recipeID)
             )
-
         # BACK BUTTON AT THE BOTTOM
         DisplayBackButton(recipeID)
 
@@ -140,9 +139,20 @@ def DisplayUI(recipeID):
     st.error("Recipe not found!")
 
 
-def ChangeStep(step_key, direction, total_steps):
+def ChangeStep(step_key, direction, total_steps, recipeID):
+
     current = st.session_state[step_key]
 
+    # Return to servings selection if pressing left on step 1
+    if direction == -1 and current == 0:
+
+        confirmed_key = f"recipe_{recipeID}_servings_confirmed"
+
+        st.session_state[confirmed_key] = False
+
+        return
+
+    # Normal navigation
     st.session_state[step_key] = max(
         0,
         min(current + direction, total_steps - 1)
@@ -224,6 +234,8 @@ def DisplayServingSelection(recipe, recipeID):
         st.session_state[confirmed_key] = True
         st.session_state[f"recipe_{recipeID}_current_step"] = 0
         st.rerun()
+
+    DisplayBackButton(recipeID)
 
 
 def style_serving_buttons(recipeID):
