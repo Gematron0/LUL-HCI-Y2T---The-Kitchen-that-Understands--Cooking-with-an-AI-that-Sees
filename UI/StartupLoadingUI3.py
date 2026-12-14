@@ -21,6 +21,7 @@ import convertRecipesIntoClass
 import UI.RecipeResults as RecipeResults
 import UI.ShowRecepy as ShowRecepy
 import UI.AssistantPanel as AssistantPanel
+import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
