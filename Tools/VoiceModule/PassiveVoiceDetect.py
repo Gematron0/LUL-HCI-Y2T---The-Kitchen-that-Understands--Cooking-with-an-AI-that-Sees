@@ -57,6 +57,7 @@ def get_assistant_mode():
     with state_lock:
         return assistant_state["mode"]
 
+
 def activate_assistant():
 
     with state_lock:
@@ -75,7 +76,6 @@ def activate_assistant():
     logger.info("Wake word detected! Switching to ACTIVE mode")
 
     return True
-
 
 
 def update_assistant_state():
@@ -159,7 +159,6 @@ def create_audio_callback(model):
     # time
     active_recording_started_at = None
 
-
     # --------------------------------------------------
     # Voice Activity Detection settings
     # --------------------------------------------------
@@ -184,7 +183,6 @@ def create_audio_callback(model):
         "VAD settings initialised: "
         "20 ms frames, 1.5 second silence threshold"
     )
-
 
     def audio_frame_callback(frame: av.AudioFrame) -> av.AudioFrame:
 
@@ -298,10 +296,12 @@ def create_audio_callback(model):
                         assistant_state["active_until"] = 0.0
 
                 # Save the completed voice recording
-                saved_path = ActiveVoiceDetect.save_recording(get_active_audio())
+                saved_path = ActiveVoiceDetect.save_recording(
+                    get_active_audio())
                 if saved_path is not None:
 
-                    logger.info("Recording saved. Starting audio processing...")
+                    logger.info(
+                        "Recording saved. Starting audio processing...")
 
                     threading.Thread(
                         target=VoiceDetectionRunner.ProcessAudio,
@@ -309,7 +309,8 @@ def create_audio_callback(model):
                     ).start()
 
                 else:
-                    logger.error("Recording could not be saved. Audio processing skipped.")
+                    logger.error(
+                        "Recording could not be saved. Audio processing skipped.")
 
                 # Clear the recording buffer
                 with state_lock:
@@ -474,6 +475,7 @@ def create_audio_callback(model):
 # Passive voice detection controls
 # --------------------------------------------------
 
+
 def PassiveVoiceDetect_Start():
     with state_lock:
         if assistant_state["mode"] == "STOPPED":
@@ -499,6 +501,8 @@ def PassiveVoiceDetect_End():
     logger.info("Assistant mode: STOPPED")
 
 # Create the audio callback only once per Streamlit session.
+
+
 def start_microphone(AudioConstraint=True):
     logger.info("Rendering microphone WebRTC component")
 
@@ -525,6 +529,7 @@ def start_microphone(AudioConstraint=True):
     )
 
     return webrtc_ctx
+
 
 def get_active_audio():
 

@@ -74,6 +74,7 @@ def main():
     # WarningTop = st.container()
 
     # UserSettings._Demo()
+    VDR.PassiveVoiceDetect_Start()
 
     UI_page.main()
     # ShowRecepy.DisplayUI(0)

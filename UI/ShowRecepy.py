@@ -2,6 +2,7 @@ import streamlit as st
 import convertRecipesIntoClass as convertRecipesIntoClass
 import logging
 import re
+import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 RECIPES = []
 BOX_HEIGHT = 220
@@ -69,6 +70,8 @@ def DisplayUI(recipeID):
         if not st.session_state.get(serving_confirmed_key, False):
             DisplayServingSelection(recipe, recipeID)
             return
+
+        VDR.RenderMicrophone()
 
         # NORMAL RECIPE INSTRUCTIONS
         st.title(recipe.get_name())
@@ -142,6 +145,7 @@ def DisplayUI(recipeID):
 def ChangeStep(step_key, direction, total_steps, recipeID):
 
     current = st.session_state[step_key]
+    VDR.setRecepeyAndStep(recipeID, current)
 
     # Return to servings selection if pressing left on step 1
     if direction == -1 and current == 0:
