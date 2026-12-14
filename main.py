@@ -71,16 +71,8 @@ def main():
         startup()
 
     # removed the while true loop since it was causing some issues in the UI for steps . You can put it back if you want :)
-    # WarningTop = st.container()
-
-    # UserSettings._Demo()
-    VDR.PassiveVoiceDetect_Start()
 
     UI_page.main()
-    # ShowRecepy.DisplayUI(0)
-    # RecipeResults._Demo()
-    # UserSettings._Demo()
-    # WarningPanel.Run(WarningTop)
 
 
 if __name__ == "__main__":
