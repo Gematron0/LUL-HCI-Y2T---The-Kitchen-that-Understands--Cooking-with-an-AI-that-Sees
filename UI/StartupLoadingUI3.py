@@ -52,8 +52,25 @@ VOICE_INTENTS = [
 
 RESULTS_INTENTS = [
     "Go back a step",
-    "Select a recipe"
+    "Select a recipe",
+    "Search for a recipe",
+    "List of ingredients",
+    "List of allergens",
+    "List of kitchen equipment",
+    "Clear the search"
 ]
+
+RESULTS_FILTERS = {
+    "List of ingredients": ("have", 0),
+    "List of allergens": ("avoid", 1),
+    "List of kitchen equipment": ("have2", 2),
+}
+
+SCAN_KEYS = (
+    "ingredient_scan_message",
+    "ingredient_scan_found",
+    "ingredient_scan_error",
+)
 
 COOKING_INTENTS = [
     "Go back a step",
@@ -1310,6 +1327,19 @@ def refuse_recipe(name, allergens):
         logging.exception("could not read the allergy notice out loud")
 
 
+def add_spoken_items(key, options, info):
+    """Adds what was said to a filter of the results page."""
+    if isinstance(info, str):
+        info = [info]
+    lookup = {o.strip().lower(): o for o in options}
+    chosen = set(st.session_state.get(key, []))
+    for item in info or []:
+        real = lookup.get(str(item).strip().lower())
+        if real:
+            chosen.add(real)
+    st.session_state[key] = sorted(chosen)
+
+
 def process_voice_commands_results():
     """Spoken commands of the results page, applied before it is drawn."""
     commands = st.session_state.pop("voice_queue", [])
@@ -1328,6 +1358,18 @@ def process_voice_commands_results():
             else:
                 st.session_state.recipeID = names[info]
                 st.session_state.step = 3
+        elif intent == "Search for a recipe":
+            if info and str(info).strip():
+                st.session_state.results_query = str(info).strip()
+        elif intent == "Clear the search":
+            st.session_state.results_query = ""
+            st.session_state.have = []
+            st.session_state.have2 = []
+            for key in SCAN_KEYS:
+                st.session_state.pop(key, None)
+        elif intent in RESULTS_FILTERS and info:
+            key, position = RESULTS_FILTERS[intent]
+            add_spoken_items(key, recipe_options()[position], info)
 
 
 def results_back_button():
@@ -1343,12 +1385,15 @@ def results_back_button():
 
 
 def results_page():
+    restore_filters()
     process_voice_commands_results()
+    save_filters()
     if st.session_state.step != 2:
         st.rerun()
     voice_panel(
         RESULTS_INTENTS,
-        'Try: "open" and the name of a recipe, or "go back a step".',
+        'Try: "find pasta", "I have eggs", "I am allergic to milk", '
+        '"open" and the name of a recipe, or "go back a step".',
     )
 
     notice = st.session_state.get("results_notice")
@@ -1445,13 +1490,34 @@ def cooking_page():
     ShowRecepy.DisplayUI(st.session_state.recipeID)
 
 
-def keep_filters():
-    """Keeps the filters of the results page while another page is shown."""
-    if st.session_state.get("step") == 2:
+FILTER_KEYS = ("results_query", "have", "avoid", "have2")
+
+
+def track_filters():
+    """Notes that the cooking page was shown, so the filters come back."""
+    step = st.session_state.get("step")
+    if step == 3:
+        st.session_state.filters_away = True
+    elif step != 2:
+        st.session_state.pop("filters_away", None)
+
+
+def restore_filters():
+    """Puts the filters of the results page back after a recipe was shown."""
+    if not st.session_state.pop("filters_away", False):
         return
-    for key in ("have", "avoid", "have2"):
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
+    saved = st.session_state.get("saved_filters", {})
+    for key in FILTER_KEYS:
+        if key in saved:
+            st.session_state[key] = saved[key]
+
+
+def save_filters():
+    st.session_state.saved_filters = {
+        key: st.session_state[key]
+        for key in FILTER_KEYS
+        if key in st.session_state
+    }
 
 
 def main():
@@ -1463,7 +1529,7 @@ def main():
         st.session_state.recipeID = None
 
     add_css()
-    keep_filters()
+    track_filters()
 
     st.session_state.drawn_before = st.session_state.get("drawn_now", set())
     st.session_state.drawn_now = set()
