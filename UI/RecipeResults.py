@@ -5,6 +5,8 @@ import re
 from typing import Callable, Iterable, Optional
 
 import streamlit as st
+import tempfile
+import Tools.ingredientScanner as ingredientScanner
 
 
 def FormatTime(Time) -> str:
@@ -204,7 +206,8 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
 
     if not Picked:
         if Hidden:
-            st.info("Every recipe has an allergen you chose to avoid, so none can be shown.")
+            st.info(
+                "Every recipe has an allergen you chose to avoid, so none can be shown.")
         else:
             st.info("No recipes found. Try other words.")
         return None
@@ -230,6 +233,64 @@ def DisplayRecipes(RecipeIDs, RecipesClass, AvoidAllergens: Iterable = (), MaxRe
     return Opened
 
 
+def _ScanUploadedIngredients(AllIngredients):
+    """Scan the uploaded image and update the Ingredients I have selection."""
+
+    UploadedImage = st.session_state.get("ingredient-image-upload")
+
+    if UploadedImage is None:
+        return
+
+    ImagePath = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=os.path.splitext(UploadedImage.name)[1]
+        ) as TempFile:
+            TempFile.write(UploadedImage.getvalue())
+            ImagePath = TempFile.name
+
+        with st.spinner("Detecting ingredients..."):
+            FoundIngredients = ingredientScanner.ImageToIngredientScanner(
+                ImagePath,
+                AllIngredients
+            )
+
+        FoundIngredients = set(FoundIngredients)
+
+        # Only keep ingredients that exist in the multiselect options
+        FoundIngredients &= set(AllIngredients)
+
+        # Save detected ingredients
+        st.session_state["scanned_ingredients"] = FoundIngredients
+
+        # Add detected ingredients to existing selections
+        ExistingHave = set(st.session_state.get("have", []))
+
+        SelectedIngredients = (
+            ExistingHave | FoundIngredients
+        ) & set(AllIngredients)
+
+        st.session_state["have"] = sorted(SelectedIngredients)
+
+        st.session_state["ingredient_scan_message"] = (
+            f"Found {len(FoundIngredients)} ingredients!"
+        )
+        st.session_state["ingredient_scan_found"] = sorted(FoundIngredients)
+        st.session_state["ingredient_scan_error"] = None
+
+    except Exception as Error:
+        logging.exception("Ingredient scanning failed")
+        st.session_state["ingredient_scan_error"] = (
+            f"Could not scan image: {Error}"
+        )
+
+    finally:
+        if ImagePath and os.path.exists(ImagePath):
+            os.remove(ImagePath)
+
+
 def _Demo() -> Optional[int]:
     import sys
     from pathlib import Path
@@ -247,19 +308,78 @@ def _Demo() -> Optional[int]:
 
     AllRecipes, _ = convertRecipesIntoClass.ConvertRecipesIntoClass(NoBar())
 
+    AllIngredients = sorted(getAllItems.getAllIngredient(AllRecipes))
+
+    if "scanned_ingredients" not in st.session_state:
+        st.session_state["scanned_ingredients"] = set()
+
     Query = st.text_input("Recipe name", placeholder="e.g. pasta")
-    Have = st.multiselect("Ingredients I have", sorted(
-        getAllItems.getAllIngredient(AllRecipes)), key="have")
-    Avoid = st.multiselect("Allergies to avoid", sorted(
-        getAllItems.getAllAllergen(AllRecipes)), key="avoid")
-    Have2 = st.multiselect("Equipment needed", sorted(
-        getAllItems.getAllEquipment(AllRecipes)), key="have2")
+
+    # Ingredients I have
+    Have = st.multiselect(
+        "Ingredients I have",
+        AllIngredients,
+        key="have"
+    )
+
+    # Allergies to avoid
+    Avoid = st.multiselect(
+        "Allergies to avoid",
+        sorted(getAllItems.getAllAllergen(AllRecipes)),
+        key="avoid"
+    )
+
+    # Equipment needed
+    Have2 = st.multiselect(
+        "Equipment needed",
+        sorted(getAllItems.getAllEquipment(AllRecipes)),
+        key="have2"
+    )
+
+    # --------------------------------------------------
+    # Image scanner (kept BELOW equipment selection)
+    # --------------------------------------------------
+
+    st.subheader("Find recipes from an image")
+
+    UploadedImage = st.file_uploader(
+        "Upload an image of your ingredients",
+        type=["jpg", "jpeg", "png", "webp"],
+        key="ingredient-image-upload"
+    )
+
+    st.button(
+        "Scan image and find recipes",
+        type="primary",
+        disabled=UploadedImage is None,
+        on_click=_ScanUploadedIngredients,
+        args=(AllIngredients,)
+    )
+
+    # Show scanning results
+    if st.session_state.get("ingredient_scan_error"):
+        st.error(st.session_state["ingredient_scan_error"])
+
+    if st.session_state.get("ingredient_scan_message"):
+        st.success(st.session_state["ingredient_scan_message"])
+
+        Found = st.session_state.get("ingredient_scan_found", [])
+
+        if Found:
+            st.write("Detected ingredients:")
+            st.write(", ".join(Found))
+
+    # --------------------------------------------------
+    # Recipe search
+    # --------------------------------------------------
 
     Clean = searchRecipes.CleanSearchText(Query, AllRecipes)
+
     if Clean["Changes"]:
         st.caption(
             "Searching for: " + ", ".join(sorted(Clean["Text"])) +
-            " (fixed " + ", ".join(f'"{Old}"' for Old in Clean["Changes"]) + ")"
+            " (fixed " +
+            ", ".join(f'"{Old}"' for Old in Clean["Changes"]) + ")"
         )
 
     Search = {
@@ -279,11 +399,15 @@ def _Demo() -> Optional[int]:
         IDs,
         AllRecipes,
         AvoidAllergens=Avoid,
-        MaxResults=3,
+        MaxResults=max(1, len(IDs)),
         Ranked=bool(Matches)
     )
 
     return Opened
+
+
+if __name__ == "__main__":
+    _Demo()
 
 
 if __name__ == "__main__":
