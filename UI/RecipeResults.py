@@ -313,7 +313,8 @@ def _Demo() -> Optional[int]:
     if "scanned_ingredients" not in st.session_state:
         st.session_state["scanned_ingredients"] = set()
 
-    Query = st.text_input("Recipe name", placeholder="e.g. pasta")
+    Query = st.text_input(
+        "Recipe name", placeholder="e.g. pasta", key="results_query")
 
     # Ingredients I have
     Have = st.multiselect(

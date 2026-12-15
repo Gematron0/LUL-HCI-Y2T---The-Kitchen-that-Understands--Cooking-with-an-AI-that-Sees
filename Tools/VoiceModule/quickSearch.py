@@ -13,6 +13,12 @@ import convertRecipesIntoClass
 # downloading the model
 _classifier = None
 
+SEARCH_FILLER = {
+    "search", "find", "look", "show", "me", "for", "a", "an", "the",
+    "some", "recipe", "recipes", "please", "can", "you", "i", "want",
+    "to", "cook", "make", "lets", "let", "us", "need", "would", "like",
+}
+
 
 @st.cache_resource(show_spinner=False)
 def _get_classifier():
@@ -132,6 +138,14 @@ def infoExtraction(type, sentence: str):
             return None
 
         case "Go forward a step":
+            return None
+
+        case "Search for a recipe":
+            words = [w for w in CleanSentence.split()
+                     if w not in SEARCH_FILLER]
+            return " ".join(words) or None
+
+        case "Clear the search":
             return None
 
         case "Select a recipe":
