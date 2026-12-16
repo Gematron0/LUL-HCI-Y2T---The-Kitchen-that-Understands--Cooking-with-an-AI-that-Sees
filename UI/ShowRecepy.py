@@ -2,7 +2,12 @@ import streamlit as st
 import convertRecipesIntoClass as convertRecipesIntoClass
 import logging
 import re
-import Tools.VoiceModule.VoiceDetectionRunner as VDR
+
+try:
+    import Tools.VoiceModule.VoiceDetectionRunner as VDR
+except Exception:
+    logging.exception("voice assistant could not be loaded")
+    VDR = None
 
 RECIPES = []
 BOX_HEIGHT = 220
@@ -52,7 +57,7 @@ def style_navigation_buttons(recipe_id):
     )
 
 
-def DisplayUI(recipeID):
+def DisplayUI(recipeID, extras=None):
 
     global RECIPES
     RECIPES = convertRecipesIntoClass.get_recipes()
@@ -132,6 +137,10 @@ def DisplayUI(recipeID):
                 on_click=ChangeStep,
                 args=(step_key, 1, total_steps, recipeID)
             )
+
+        if extras is not None:
+            extras(recipe, current_index)
+
         # BACK BUTTON AT THE BOTTOM
         DisplayBackButton(recipeID)
 
@@ -143,7 +152,8 @@ def DisplayUI(recipeID):
 def ChangeStep(step_key, direction, total_steps, recipeID):
 
     current = st.session_state[step_key]
-    VDR.setRecepeyAndStep(recipeID, current)
+    if VDR is not None:
+        VDR.setRecepeyAndStep(recipeID, current)
 
     # Return to servings selection if pressing left on step 1
     if direction == -1 and current == 0:
@@ -329,7 +339,11 @@ def make_instruction_readable(instruction: str, recipe) -> str:
                 if unit:
                     return f"{amount} of {stored_name}"
 
-                return f"{amount} {stored_name}"
+                name = stored_name
+                if quantity != "1" and not name.endswith("s"):
+                    name += "s"
+
+                return f"{amount} {name}"
 
         # If no matching ingredient exists, just show its name
         return ingredient_name
