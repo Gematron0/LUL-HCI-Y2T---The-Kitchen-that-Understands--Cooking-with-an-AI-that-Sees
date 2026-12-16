@@ -23,7 +23,8 @@ def GetEngine() -> warningSystem.WarningSystem:
 def HandOverToUserTimer(Warner: warningSystem.WarningSystem) -> None:
     """The user started a timer for this step (Tools/timers.py), then ours stays quiet, or both would announce the same time."""
     StepKey = st.session_state.get("KitchenStepKey")
-    Name = f"Step {st.session_state.get('recipe_step', 0) + 1}"
+    Current = StepKey[1] if StepKey else st.session_state.get("recipe_step", 0)
+    Name = f"Step {Current + 1}"
     if any(Timer["name"] == Name for Timer in timers.Timers.values()):
         st.session_state.KitchenOwnTimerOff = StepKey
     Warner.UseTimers = st.session_state.get("KitchenOwnTimerOff") != StepKey
@@ -93,15 +94,19 @@ def Panel():
         Shown.clear()
 
 
-def Run(Container) -> None:
-    """Call it after the cooking screen was drawn. Container is an st.container() that was made before the screen."""
+def Run(Container, Recipe=None, Current: int = 0) -> None:
+    """Call it after the cooking screen was drawn. Container is an st.container() that was made before the screen.
+    Without Recipe, the recipe and the step are read from session_state (recipe and recipe_step)."""
     State = st.session_state
-    if not all(Key in State for Key in ("AllRecipes", "RecipeKeys", "recipe", "recipe_step")):
-        return
-    if State.recipe not in State.RecipeKeys:
-        return
+    if Recipe is None:
+        if not all(Key in State for Key in ("AllRecipes", "RecipeKeys", "recipe", "recipe_step")):
+            return
+        if State.recipe not in State.RecipeKeys:
+            return
 
-    Recipe = State.AllRecipes[State.RecipeKeys[State.recipe]]
-    Sync(Recipe, State.recipe_step, State.get("avoid", []))
+        Recipe = State.AllRecipes[State.RecipeKeys[State.recipe]]
+        Current = State.recipe_step
+
+    Sync(Recipe, Current, State.get("avoid", []))
     with Container:
         Panel()

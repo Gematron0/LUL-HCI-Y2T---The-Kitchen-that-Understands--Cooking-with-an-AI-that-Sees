@@ -18,10 +18,8 @@ import cv2
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 import UI.UserSettings as UserSettings
 import convertRecipesIntoClass
-import UI.RecipeResults as RecipeResults
 import UI.ShowRecepy as ShowRecepy
 import UI.AssistantPanel as AssistantPanel
-import Tools.VoiceModule.VoiceDetectionRunner as VDR
 
 # voice commands are handled by the VoiceDetectionRunner (VDR).
 # this screen only tells it what to listen for and reacts to what it hears.
@@ -461,11 +459,53 @@ def start_step_timer(seconds, name, step_key):
     started.add(step_key)
 
 
-def show_step_warnings():
+def show_step_warnings(recipe=None, current=0):
     try:
-        WarningPanel.Run(st.container())
+        WarningPanel.Run(st.container(), recipe, current)
     except Exception:
         logging.exception("the warnings of this step could not be shown")
+
+
+def suggested_timer_button(recipe, current):
+    suggestion = suggested_timer(recipe, current)
+    if not suggestion:
+        return
+    seconds, label, longest = suggestion
+    name = f"Step {current + 1}"
+    step_key = (recipe.get_recipe_id(), current)
+    if longest:
+        hint = (
+            f"The step says {label} to {longest}. "
+            "The timer is set for the shorter time, +1 min adds more."
+        )
+    else:
+        hint = "The time is taken from the text of this step."
+    st.button(
+        f"⏱ Start {label} timer for this step",
+        key=f"suggested-timer-{step_key[0]}-{step_key[1]}",
+        help=hint,
+        on_click=start_step_timer,
+        args=(seconds, name, step_key),
+    )
+
+
+def own_timer_controls(current):
+    with st.expander("⏱ Set your own timer"):
+        c1, c2 = st.columns([1, 1])
+        minutes = c1.number_input(
+            "Minutes", 1, 180, 5, key="own-timer-minutes",
+            label_visibility="collapsed",
+        )
+        if c2.button("Start timer", key="own-timer-start"):
+            timers.create_timer(minutes, "minutes", f"Step {current + 1}")
+
+
+def step_extras(recipe, current):
+    """Warnings and timers of the step, under the step on the cooking page."""
+    show_step_warnings(recipe, current)
+    suggested_timer_button(recipe, current)
+    own_timer_controls(current)
+    show_timers()
 
 
 @st.cache_resource
@@ -1099,25 +1139,7 @@ def cookbook_page():
     if c3.button("⏱ Start timer"):
         timers.create_timer(minutes, "minutes", f"Step {current + 1}")
 
-    suggestion = suggested_timer(recipe, current)
-    if suggestion:
-        seconds, label, longest = suggestion
-        name = f"Step {current + 1}"
-        step_key = (recipe.get_recipe_id(), current)
-        if longest:
-            hint = (
-                f"The step says {label} to {longest}. "
-                "The timer is set for the shorter time, +1 min adds more."
-            )
-        else:
-            hint = "The time is taken from the text of this step."
-        st.button(
-            f"⏱ Start {label} timer for this step",
-            key=f"suggested-timer-{step_key[0]}-{step_key[1]}",
-            help=hint,
-            on_click=start_step_timer,
-            args=(seconds, name, step_key),
-        )
+    suggested_timer_button(recipe, current)
     show_timers()
     check_for_danger()
 
@@ -1487,7 +1509,7 @@ def cooking_page():
     )
     camera_panel(st.session_state.AllRecipes, Scan=False)
     tell_vdr_the_step(recipe)
-    ShowRecepy.DisplayUI(st.session_state.recipeID)
+    ShowRecepy.DisplayUI(st.session_state.recipeID, extras=step_extras)
 
 
 FILTER_KEYS = ("results_query", "have", "avoid", "have2")

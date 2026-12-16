@@ -6,7 +6,12 @@ from typing import Callable, Iterable, Optional
 
 import streamlit as st
 import tempfile
-import Tools.ingredientScanner as ingredientScanner
+
+try:
+    import Tools.ingredientScanner as ingredientScanner
+except Exception:
+    logging.exception("the image scanner could not be loaded")
+    ingredientScanner = None
 
 
 def FormatTime(Time) -> str:
@@ -251,6 +256,9 @@ def _ScanUploadedIngredients(AllIngredients):
             TempFile.write(UploadedImage.getvalue())
             ImagePath = TempFile.name
 
+        if ingredientScanner is None:
+            raise RuntimeError("the image scanner is not available")
+
         with st.spinner("Detecting ingredients..."):
             FoundIngredients = ingredientScanner.ImageToIngredientScanner(
                 ImagePath,
@@ -405,10 +413,6 @@ def _Demo() -> Optional[int]:
     )
 
     return Opened
-
-
-if __name__ == "__main__":
-    _Demo()
 
 
 if __name__ == "__main__":
