@@ -111,8 +111,9 @@ def clearCurrentImage():
     LLM.resetCurrentImage()
 
 
-def setRecepeyAndStep(RecepyID: int, StepNumber: int) -> None:
-    LLM.setRecepySelection(RecepyID, StepNumber)
+def setRecepeyAndStep(
+        RecepyID: int, StepNumber: int, Servings=None) -> None:
+    LLM.setRecepySelection(RecepyID, StepNumber, Servings)
 
 
 def clearRecepeyAndStep() -> None:

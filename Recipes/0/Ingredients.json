@@ -12,22 +12,22 @@
     {
         "ingredient": "brown sugar",
         "amount": "4",
-        "type": "tbs"
+        "type": "tbsp"
     },
     {
         "ingredient": "honey",
         "amount": "2",
-        "type": "tbs"
+        "type": "tbsp"
     },
     {
         "ingredient": "soy sauce",
         "amount": "6",
-        "type": "tbs"
+        "type": "tbsp"
     },
     {
         "ingredient": "vinegar",
         "amount": ".5",
-        "type": "tbs"
+        "type": "tbsp"
     },
     {
         "ingredient": "flour",
