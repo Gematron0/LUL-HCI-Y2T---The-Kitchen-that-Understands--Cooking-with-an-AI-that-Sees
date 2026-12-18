@@ -1,7 +1,7 @@
 import streamlit as st
 import convertRecipesIntoClass as convertRecipesIntoClass
 import logging
-import re
+from Tools.recipeText import make_instruction_readable
 
 try:
     import Tools.VoiceModule.VoiceDetectionRunner as VDR
@@ -123,7 +123,9 @@ def DisplayUI(recipeID, extras=None):
 
                 st.subheader(current_step.getStepTitle())
                 instruction = make_instruction_readable(
-                    current_step.getStepInstructions(), recipe)
+                    current_step.getStepInstructions(),
+                    recipe,
+                    st.session_state.get(f"recipe_{recipeID}_servings"))
 
                 st.write(instruction)
 
@@ -153,7 +155,10 @@ def ChangeStep(step_key, direction, total_steps, recipeID):
 
     current = st.session_state[step_key]
     if VDR is not None:
-        VDR.setRecepeyAndStep(recipeID, current)
+        VDR.setRecepeyAndStep(
+            recipeID,
+            current,
+            st.session_state.get(f"recipe_{recipeID}_servings"))
 
     # Return to servings selection if pressing left on step 1
     if direction == -1 and current == 0:
@@ -304,66 +309,3 @@ def DisplayBackButton(recipeID):
             use_container_width=True,
             on_click=GoBackOneStep
         )
-
-
-def make_instruction_readable(instruction: str, recipe) -> str:
-
-    ingredients = recipe.Get_Ingredients()
-
-    def replace_ingredient(match):
-
-        ingredient_name = match.group(1).strip()
-
-        # Find the matching ingredient in the recipe
-        for ingredient in ingredients:
-
-            stored_name = ingredient.getIngredient()
-
-            # Compare names, ignoring capitalisation and whitespace
-            if ingredient_name.casefold() == " ".join(stored_name.split()).casefold():
-
-                quantity = ingredient.getQuantity()
-                unit = ingredient.getUnit().strip()
-
-                # Remove unnecessary decimal places (400.0 -> 400)
-                quantity = f"{quantity:g}"
-
-                # Format quantity and unit
-                if unit.lower() in ["g", "kg", "mg", "ml", "l", "cl"]:
-                    amount = f"{quantity}{unit}"
-                elif unit:
-                    amount = f"{quantity} {unit}"
-                else:
-                    amount = quantity
-
-                if unit:
-                    return f"{amount} of {stored_name}"
-
-                name = stored_name
-                if quantity != "1" and not name.endswith("s"):
-                    name += "s"
-
-                return f"{amount} {name}"
-
-        # If no matching ingredient exists, just show its name
-        return ingredient_name
-
-    # Replace ingredient placeholders
-    instruction = re.sub(
-        r"\[([^,\]]+),\s*\d+(?:\.\d+)?\s*%\]",
-        replace_ingredient,
-        instruction
-    )
-
-    # Clean up unnecessary whitespace
-    instruction = re.sub(r"\s+", " ", instruction).strip()
-
-    # Capitalise the first letter
-    if instruction:
-        instruction = instruction[0].upper() + instruction[1:]
-
-    # Add a full stop if necessary
-    if instruction and instruction[-1] not in ".!?":
-        instruction += "."
-
-    return instruction

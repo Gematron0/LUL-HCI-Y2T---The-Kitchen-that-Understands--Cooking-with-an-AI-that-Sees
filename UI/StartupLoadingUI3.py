@@ -1474,8 +1474,10 @@ def tell_vdr_the_step(recipe):
         return
     step_key = f"recipe_{recipe.get_recipe_id()}_current_step"
     current = st.session_state.get(step_key, 0)
+    servings = st.session_state.get(
+        f"recipe_{recipe.get_recipe_id()}_servings")
     try:
-        VDR.setRecepeyAndStep(recipe.get_recipe_id(), current)
+        VDR.setRecepeyAndStep(recipe.get_recipe_id(), current, servings)
     except Exception:
         logging.exception("could not set the voice assistant recipe context")
     st.session_state.cooking_context = True

@@ -3,6 +3,7 @@ import logging
 import time
 from tqdm import tqdm
 import convertRecipesIntoClass as RecepyClass
+import Tools.recipeText as recipeText
 
 
 def _pull(Model: str) -> None:
@@ -97,21 +98,25 @@ def runImageDescriber(image_path: str | None, help_needs: str = "No discription 
 # Global tracking variables
 RECEPYID = None
 STEPNUMBER = None
+SERVINGS = None
 
 
-def setRecepySelection(RecepyID: int, StepNumber: int) -> None:
-    global STEPNUMBER, RECEPYID
+def setRecepySelection(
+        RecepyID: int, StepNumber: int, Servings=None) -> None:
+    global STEPNUMBER, RECEPYID, SERVINGS
     RECEPYID = RecepyID
     STEPNUMBER = StepNumber
+    SERVINGS = Servings
     logging.debug(
         f"updated LLM recepy selection to: {RECEPYID} @ step {STEPNUMBER}"
     )
 
 
 def resetRecepySelection() -> None:
-    global STEPNUMBER, RECEPYID
+    global STEPNUMBER, RECEPYID, SERVINGS
     STEPNUMBER = None
     RECEPYID = None
+    SERVINGS = None
 
 
 def runLLM(user_prompt: str, immage_discription: str, expected_help: str) -> str:
@@ -122,10 +127,12 @@ def runLLM(user_prompt: str, immage_discription: str, expected_help: str) -> str
     # Check if a valid recipe and step are currently active
     if RECEPYID is not None and 0 <= RECEPYID < len(AllRecipes):
         current_recipe = AllRecipes[RECEPYID]
+        servings = recipeText.chosen_servings(current_recipe, SERVINGS)
+        factor = recipeText.servings_factor(current_recipe, SERVINGS)
 
         # Format ingredients
         ingredients_list = [
-            f"- {ing.getQuantity()} {ing.getUnit()} {ing.getIngredient()}"
+            f"- {recipeText.ingredient_text(ing, factor)}"
             for ing in current_recipe.Get_Ingredients()
         ]
         ingredients_text = "\n".join(ingredients_list)
@@ -134,15 +141,19 @@ def runLLM(user_prompt: str, immage_discription: str, expected_help: str) -> str
         all_steps_list = []
         for idx, step_obj in enumerate(current_recipe.Steps):
             marker = " <-- [USER IS CURRENTLY ON THIS STEP]" if idx == STEPNUMBER else ""
+            instructions = recipeText.make_instruction_readable(
+                step_obj.getStepInstructions(), current_recipe, SERVINGS
+            )
             all_steps_list.append(
                 f"Step {idx + 1}: {step_obj.getStepTitle()}{marker}\n"
-                f"Instructions: {step_obj.getStepInstructions()}"
+                f"Instructions: {instructions}"
             )
         steps_text = "\n\n".join(all_steps_list)
 
         recipe_context = (
             f"Current Recipe: {current_recipe.get_name()} "
-            f"(Servings: {current_recipe.getNumberOfServings()})\n\n"
+            f"(Servings: {servings}, every amount below is for "
+            f"{servings} servings)\n\n"
             f"Ingredients:\n{ingredients_text}\n\n"
             f"All Recipe Steps:\n{steps_text}"
         )
