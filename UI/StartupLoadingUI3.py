@@ -43,6 +43,8 @@ def speak(text):
 VOICE_INTENTS = [
     "Go back a step",
     "Go forward a step",
+    "Search for a recipe",
+    "Clear the search",
     "List of allergens",
     "List of kitchen equipment",
     "List of ingredients"
@@ -1229,6 +1231,15 @@ def process_voice_commands_requirements(ingredients, allergens, equipment):
                 if real:
                     st.session_state[f"equipment_{real}"] = True
 
+        elif intent == "Search for a recipe":
+            if info and str(info).strip():
+                st.session_state.voice_go_search = str(info).strip()
+
+        elif intent == "Clear the search":
+            untick(("selected_ingredients", "equipment"))
+            for key in SCAN_KEYS:
+                st.session_state.pop(key, None)
+
         elif intent == "Go forward a step":
             st.session_state.voice_go_next = True
 
@@ -1243,12 +1254,13 @@ def requirements_page():
     # act on anything the user said out loud, then show the microphone
     process_voice_commands_requirements(ingredients, allergens, equipment)
     if st.session_state.pop("voice_go_back", False):
+        st.session_state.pop("voice_go_search", None)
         st.session_state.step = max(0, st.session_state.step - 1)
         st.rerun()
     voice_panel(
         VOICE_INTENTS,
         'Try: "I have rice and eggs", "I am allergic to milk", '
-        '"go forward a step".',
+        '"find pasta", "clear the search" or "go forward a step".',
     )
 
     st.write(
@@ -1278,6 +1290,13 @@ def requirements_page():
     # Send selected equipment on (not used by the cookbook yet)
     st.session_state.have2 = sorted(st.session_state.equipment)
 
+    # spoken "find ...": move on with the name, once the ticks are saved
+    spoken_name = st.session_state.pop("voice_go_search", None)
+    if spoken_name:
+        st.session_state.voice_queue = [("Search for a recipe", spoken_name)]
+        next_page()
+        st.rerun()
+
     # spoken "go forward a step": move on once the ticked boxes are saved
     if st.session_state.pop("voice_go_next", False):
         next_page()
@@ -1301,19 +1320,27 @@ def requirements_page():
         st.rerun()
 
 
+def untick(stores):
+    """Forgets the ticks of the given checkbox groups of this page."""
+    for store in stores:
+        st.session_state[store] = set()
+        for key in list(st.session_state.keys()):
+            if key.startswith(f"{store}_"):
+                st.session_state[key] = False
+    if "selected_ingredients" in stores:
+        st.session_state.have = []
+    if "allergens" in stores:
+        st.session_state.avoid = []
+    if "equipment" in stores:
+        st.session_state.have2 = []
+
+
 def skip_requirements():
     """
     on_click of Skip: forget every tick of this page and go on, so the
     results are not filtered and Back shows an empty page.
     """
-    for store in ("selected_ingredients", "allergens", "equipment"):
-        st.session_state[store] = set()
-        for key in list(st.session_state.keys()):
-            if key.startswith(f"{store}_"):
-                st.session_state[key] = False
-    st.session_state.have = []
-    st.session_state.avoid = []
-    st.session_state.have2 = []
+    untick(("selected_ingredients", "allergens", "equipment"))
     next_page()
 
 
