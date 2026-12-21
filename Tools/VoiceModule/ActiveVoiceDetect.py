@@ -1,4 +1,4 @@
-
+# this file containes AI
 import logging
 import wave
 import threading
