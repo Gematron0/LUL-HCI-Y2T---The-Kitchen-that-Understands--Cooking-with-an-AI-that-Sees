@@ -3,6 +3,7 @@ import streamlit as st
 import convertRecipesIntoClass as convertRecipesIntoClass
 import logging
 import time
+import re
 
 from Tools.recipeText import make_instruction_readable
 
@@ -21,6 +22,215 @@ except Exception:
 RECIPES = []
 BOX_HEIGHT = 220
 BUTTON_HEIGHT = 100
+
+VOICE_INTERESTS = [
+    "Go back a step",
+    "Go forward a step",
+    "Set a timer",
+    "Needing help with the recepy",
+    "Ask for recipe instructions",
+    "Back to searching a recipe",
+]
+
+
+def Speak(text):
+    if textToSpeech is None or not text:
+        return
+
+    try:
+        textToSpeech.TextToSpeech(str(text))
+        textToSpeech.PlayAudio()
+    except Exception:
+        logging.exception("Text-to-speech failed")
+
+
+@st.fragment(run_every="1s")
+def ProcessVoiceCommands(recipeID):
+
+    if VDR is None:
+        return
+
+    recipe = next(
+        (r for r in RECIPES if r.get_recipe_id() == recipeID),
+        None
+    )
+
+    if recipe is None:
+        return
+
+    total_steps = recipe.GetTotalSteps()
+
+    if total_steps == 0:
+        return
+
+    step_key = f"recipe_{recipeID}_current_step"
+
+    current_index = st.session_state.get(step_key, 0)
+
+    servings = st.session_state.get(
+        f"recipe_{recipeID}_servings"
+    )
+
+    # Check whether VDR has a new command
+    result = VDR.GetNextOutputQueElement()
+
+    if result is not None:
+
+        intent, response = result
+
+        logging.info(
+            f"VDR detected intent: {intent}, response: {response}"
+        )
+
+        # ----------------------------------
+        # GO BACK ONE RECIPE STEP
+        # ----------------------------------
+
+        if intent == "Go back a step":
+
+            ChangeStep(
+                step_key,
+                -1,
+                total_steps,
+                recipeID
+            )
+
+            st.rerun()
+
+        # ----------------------------------
+        # GO FORWARD ONE RECIPE STEP
+        # ----------------------------------
+
+        elif intent == "Go forward a step":
+
+            ChangeStep(
+                step_key,
+                1,
+                total_steps,
+                recipeID
+            )
+
+            st.rerun()
+
+        # ----------------------------------
+        # SET A TIMER
+        # ----------------------------------
+
+        elif intent == "Set a timer":
+
+            try:
+                match = re.search(r"\d+", str(response))
+
+                minutes = (
+                    int(response)
+                    if isinstance(response, int)
+                    else int(match.group())
+                )
+
+                if minutes <= 0:
+                    raise ValueError("Timer must be positive")
+
+                timer_key = f"recipe_{recipeID}_timer"
+
+                st.session_state[timer_key] = (
+                    time.time() + minutes * 60
+                )
+
+                Speak(f"Timer set for {minutes} minutes.")
+
+            except (ValueError, TypeError, AttributeError):
+
+                Speak("Sorry, I didn't understand the timer duration.")
+
+        # ----------------------------------
+        # ASK A DEEPER QUESTION TO THE LLM
+        # ----------------------------------
+
+        elif intent in [
+            "Needing help with the recepy",
+            "Ask a deeper question"
+        ]:
+
+            question = str(response).strip()
+
+            if not question or question == "Ask LLM":
+
+                Speak("Please repeat your question.")
+
+            else:
+
+                try:
+                    answer = AskRecipeLLM(
+                        question,
+                        recipe,
+                        current_index
+                    )
+
+                    if answer:
+                        Speak(answer)
+
+                except Exception:
+                    logging.exception("LLM request failed")
+                    Speak("Sorry, I couldn't answer that question.")
+
+        # ----------------------------------
+        # READ CURRENT RECIPE INSTRUCTIONS
+        # ----------------------------------
+
+        elif intent == "Ask for recipe instructions":
+
+            current_step = recipe.Get_step(current_index)
+
+            instruction = make_instruction_readable(
+                current_step.getStepInstructions(),
+                recipe,
+                servings
+            )
+
+            Speak(
+                f"{current_step.getStepTitle()}. {instruction}"
+            )
+
+        # ----------------------------------
+        # RETURN TO RECIPE SEARCH
+        # ----------------------------------
+
+        elif intent == "Back to searching a recipe":
+
+            GoBackOneStep()
+
+            st.rerun()
+
+    # ----------------------------------
+    # UPDATE AND DISPLAY TIMER
+    # ----------------------------------
+
+    timer_key = f"recipe_{recipeID}_timer"
+
+    deadline = st.session_state.get(timer_key)
+
+    if deadline is not None:
+
+        remaining = max(
+            0,
+            int(deadline - time.time() + 0.999)
+        )
+
+        if remaining == 0:
+
+            st.session_state.pop(timer_key, None)
+
+            st.warning("Your timer has finished!")
+
+            Speak("Your timer has finished.")
+
+        else:
+
+            minutes, seconds = divmod(remaining, 60)
+
+            st.info(
+                f"Cooking timer: {minutes:02d}:{seconds:02d}"
+            )
 
 
 def style_navigation_buttons(recipe_id):
@@ -163,13 +373,8 @@ def DisplayUI(recipeID, extras=None):
 def ChangeStep(step_key, direction, total_steps, recipeID):
 
     current = st.session_state[step_key]
-    if VDR is not None:
-        VDR.setRecepeyAndStep(
-            recipeID,
-            current,
-            st.session_state.get(f"recipe_{recipeID}_servings"))
 
-    # Return to servings selection if pressing left on step 1
+    # Return to servings selection if pressing back on step 1
     if direction == -1 and current == 0:
 
         confirmed_key = f"recipe_{recipeID}_servings_confirmed"
@@ -178,11 +383,24 @@ def ChangeStep(step_key, direction, total_steps, recipeID):
 
         return
 
-    # Normal navigation
-    st.session_state[step_key] = max(
+    # Calculate new step
+    new_step = max(
         0,
         min(current + direction, total_steps - 1)
     )
+
+    st.session_state[step_key] = new_step
+
+    # Update VDR with the new step
+    if VDR is not None:
+
+        VDR.setRecepeyAndStep(
+            recipeID,
+            new_step,
+            st.session_state.get(
+                f"recipe_{recipeID}_servings"
+            )
+        )
 
 
 def DisplayServingSelection(recipe, recipeID):

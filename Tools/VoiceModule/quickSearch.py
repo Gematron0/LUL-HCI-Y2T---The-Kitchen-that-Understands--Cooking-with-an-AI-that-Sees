@@ -140,12 +140,22 @@ def infoExtraction(type, sentence: str):
         case "Go forward a step":
             return None
 
+        case "Ask for recipe instructions":
+            return None
+
+        case "Set a timer":
+            numbers = [int(num) for num in re.findall(r'-?\d+', sentence)]
+            return numbers
+
         case "Search for a recipe":
             words = [w for w in CleanSentence.split()
                      if w not in SEARCH_FILLER]
             return " ".join(words) or None
 
         case "Clear the search":
+            return None
+
+        case "Back to searching a recipe":
             return None
 
         case "Select a recipe":
