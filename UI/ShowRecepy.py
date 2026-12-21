@@ -1,13 +1,21 @@
 import streamlit as st
 import convertRecipesIntoClass as convertRecipesIntoClass
 import logging
+import time
+
 from Tools.recipeText import make_instruction_readable
 
 try:
     import Tools.VoiceModule.VoiceDetectionRunner as VDR
 except Exception:
-    logging.exception("voice assistant could not be loaded")
+    logging.exception("Voice assistant could not be loaded")
     VDR = None
+
+try:
+    import Tools.textToSpeech as textToSpeech
+except Exception:
+    logging.exception("Text to speech could not be loaded")
+    textToSpeech = None
 
 RECIPES = []
 BOX_HEIGHT = 220
